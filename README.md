@@ -1,6 +1,6 @@
 # 2026-2027-Web-Proje-Yonetimi-
 
-2026-2027 Web Proje Yönetimi dersi için açılmıştır
+2026-2027 Web Proje Yönetimi dersi için açılmıştır 
 Akbaba Software - Detaylı Perakende Sistemi Kullanım Rehberi
 📌 Projenin Amacı
 Bu projenin temel amacı, Akbaba Software tarafından geliştirilmiş olan Detaylı Perakende ve Depo Yönetim Sistemi'nin kullanımına dair kullanıcılara rehberlik eden, anlaşılır ve erişilebilir bir web sitesi sunmaktır.
