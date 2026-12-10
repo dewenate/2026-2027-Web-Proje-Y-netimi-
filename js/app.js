@@ -13,6 +13,47 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
+ * 6. Bildirim (Toast) Sistemi
+ * showToast('Mesaj', { type: 'success' | 'error' | 'info', actionLabel, onAction, duration })
+ */
+function showToast(message, options = {}) {
+  const stack = document.getElementById('toast-stack');
+  if (!stack) return;
+
+  const { type = 'success', actionLabel, onAction, duration = 4000 } = options;
+
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+  const msg = document.createElement('span');
+  msg.className = 'toast-msg';
+  msg.textContent = message;
+  toast.appendChild(msg);
+
+  const removeToast = () => {
+    if (!toast.isConnected) return;
+    toast.classList.add('leaving');
+    setTimeout(() => toast.remove(), 200);
+  };
+
+  if (actionLabel && typeof onAction === 'function') {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'toast-action';
+    actionBtn.textContent = actionLabel;
+    actionBtn.addEventListener('click', () => {
+      onAction();
+      removeToast();
+    });
+    toast.appendChild(actionBtn);
+  }
+
+  stack.appendChild(toast);
+  setTimeout(removeToast, duration);
+}
+
+/**
  * Yardımcı: Türkçe karakterleri dikkate alan küçük harfe çevirme
  */
 function normalizeTR(text) {
@@ -296,7 +337,14 @@ function initInventoryConsole() {
               <span class="table-tag">${item.category}</span>
               <span class="mono" style="font-size: 0.75rem; color: #64748b; margin-left: 4px;">${item.location}</span>
             </td>
-            <td class="mono"><strong>${item.quantity}</strong> ${item.unit}</td>
+            <td class="mono">
+              <div class="qty-stepper">
+                <button type="button" class="qty-btn" data-qty-step="-1" data-id="${item.id}" aria-label="${item.code} miktarını azalt" ${item.quantity <= 0 ? 'disabled' : ''}>−</button>
+                <strong class="qty-value" data-qty-for="${item.id}">${item.quantity}</strong>
+                <button type="button" class="qty-btn" data-qty-step="1" data-id="${item.id}" aria-label="${item.code} miktarını artır">+</button>
+                <span>${item.unit}</span>
+              </div>
+            </td>
             <td class="mono">${formatTL(item.unitPrice)}</td>
             <td class="mono" style="color: #64748b;">%${item.taxRate}</td>
             <td class="mono" style="color: var(--color-primary); font-weight: 700;">${formatTL(totalRowVal)}</td>
@@ -330,8 +378,45 @@ function initInventoryConsole() {
     deleteButtons.forEach(btn => {
       btn.addEventListener('click', (e) => {
         const idToDelete = parseInt(btn.getAttribute('data-delete-id'), 10);
-        inventory = inventory.filter(p => p.id !== idToDelete);
+        const index = inventory.findIndex(p => p.id === idToDelete);
+        if (index === -1) return;
+        const [removed] = inventory.splice(index, 1);
         applyFilters();
+
+        // Silinen ürünü "Geri Al" ile eski yerine geri koyma imkânı
+        showToast(`${removed.code} silindi.`, {
+          type: 'info',
+          actionLabel: 'Geri Al',
+          duration: 6000,
+          onAction: () => {
+            inventory.splice(Math.min(index, inventory.length), 0, removed);
+            applyFilters();
+            showToast(`${removed.code} geri yüklendi.`);
+          }
+        });
+      });
+    });
+
+    // Satır içi miktar artırma / azaltma butonları
+    tbody.querySelectorAll('[data-qty-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const step = parseInt(btn.dataset.qtyStep, 10);
+        const product = inventory.find(p => p.id === id);
+        if (!product) return;
+
+        const wasCritical = product.quantity < CRITICAL_LIMIT;
+        product.quantity = Math.max(0, product.quantity + step);
+        applyFilters();
+
+        const valueEl = tbody.querySelector(`[data-qty-for="${id}"]`);
+        if (valueEl) valueEl.classList.add('bump');
+
+        if (!wasCritical && product.quantity < CRITICAL_LIMIT) {
+          showToast(`Uyarı: ${product.code} kritik stok seviyesine düştü (${product.quantity} ${product.unit}).`, { type: 'error' });
+        } else if (product.quantity === 0) {
+          showToast(`${product.code} stoğu tükendi!`, { type: 'error' });
+        }
       });
     });
   }
@@ -463,6 +548,11 @@ function initInventoryConsole() {
     }
   };
 
+  // Esc tuşu ile modalı kapat
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && modal.classList.contains('active')) closeModal();
+  });
+
   if (btnOpenModal) btnOpenModal.addEventListener('click', openModal);
   if (btnCloseModal) btnCloseModal.addEventListener('click', closeModal);
   if (btnCancelModal) btnCancelModal.addEventListener('click', closeModal);
@@ -490,9 +580,18 @@ function initInventoryConsole() {
         taxRate: parseFloat(document.getElementById('inp-tax').value) || 0
       };
 
+      // Aynı ürün kodu ile ikinci kayıt engellenir
+      if (inventory.some(p => p.code === newProduct.code)) {
+        showToast(`${newProduct.code} kodlu ürün zaten kayıtlı.`, { type: 'error' });
+        const codeInput = document.getElementById('inp-code');
+        if (codeInput) codeInput.focus();
+        return;
+      }
+
       inventory.push(newProduct);
       closeModal();
       applyFilters();
+      showToast(`${newProduct.code} - ${newProduct.name} stoğa eklendi.`);
     });
   }
 
