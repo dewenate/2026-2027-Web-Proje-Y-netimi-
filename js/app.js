@@ -194,8 +194,55 @@ function initInventoryConsole() {
       unit: 'Metre',
       unitPrice: 120.00,
       taxRate: 20
+    },
+    {
+      id: 2,
+      code: 'AYD-210',
+      name: 'LED Panel Armatür 60x60 40W',
+      category: 'Aydınlatma',
+      location: '2A RAF 04',
+      quantity: 14,
+      unit: 'Adet',
+      unitPrice: 385.00,
+      taxRate: 20
+    },
+    {
+      id: 3,
+      code: 'SLT-032',
+      name: 'Otomatik Sigorta C16 Tek Kutup',
+      category: 'Şalt Malzeme',
+      location: '1C RAF 09',
+      quantity: 6,
+      unit: 'Adet',
+      unitPrice: 92.50,
+      taxRate: 20
+    },
+    {
+      id: 4,
+      code: 'HRD-118',
+      name: 'Dübel Vida Seti 8mm',
+      category: 'Hırdavat',
+      location: '4D RAF 02',
+      quantity: 40,
+      unit: 'Paket',
+      unitPrice: 48.00,
+      taxRate: 20
+    },
+    {
+      id: 5,
+      code: 'GNL-007',
+      name: 'Streç Film 50cm',
+      category: 'Genel Depo',
+      location: '5A RAF 01',
+      quantity: 3,
+      unit: 'Koli',
+      unitPrice: 640.00,
+      taxRate: 10
     }
   ];
+
+  // Kritik stok eşiği (bu değerin altındaki ürünler uyarı alır)
+  const CRITICAL_LIMIT = 10;
 
   const tbody = document.getElementById('inventory-tbody');
   const statItemCount = document.getElementById('stat-item-count');
@@ -239,10 +286,12 @@ function initInventoryConsole() {
         const itemGross = item.unitPrice + itemTax;
         const totalRowVal = itemGross * item.quantity;
 
+        const isCritical = item.quantity < CRITICAL_LIMIT;
+
         return `
-          <tr>
+          <tr class="${isCritical ? 'row-critical' : ''}">
             <td><span class="table-tag tag-red mono">${item.code}</span></td>
-            <td><strong>${item.name}</strong></td>
+            <td><strong>${item.name}</strong>${isCritical ? '<span class="critical-badge">KRİTİK</span>' : ''}</td>
             <td>
               <span class="table-tag">${item.category}</span>
               <span class="mono" style="font-size: 0.75rem; color: #64748b; margin-left: 4px;">${item.location}</span>
@@ -282,7 +331,7 @@ function initInventoryConsole() {
       btn.addEventListener('click', (e) => {
         const idToDelete = parseInt(btn.getAttribute('data-delete-id'), 10);
         inventory = inventory.filter(p => p.id !== idToDelete);
-        render();
+        applyFilters();
       });
     });
   }
@@ -290,27 +339,98 @@ function initInventoryConsole() {
   // Arama filtresi (Türkçe karakter uyumlu, sonuç sayısı göstergeli)
   const searchInfo = document.getElementById('console-search-info');
 
-  function applySearch() {
+  const filterCategory = document.getElementById('filter-category');
+  const filterCritical = document.getElementById('filter-critical');
+  const sortSelect = document.getElementById('sort-select');
+  const sortableHeaders = document.querySelectorAll('.console-table th.sortable');
+
+  // Sıralama ölçütleri: her biri üründen karşılaştırılacak değeri döndürür
+  const sortGetters = {
+    code: item => item.code,
+    name: item => item.name,
+    price: item => item.unitPrice,
+    qty: item => item.quantity,
+    total: item => item.unitPrice * (1 + item.taxRate / 100) * item.quantity
+  };
+
+  function sortItems(list, key, direction) {
+    const getter = sortGetters[key];
+    if (!getter) return list;
+    const factor = direction === 'desc' ? -1 : 1;
+    return [...list].sort((a, b) => {
+      const va = getter(a);
+      const vb = getter(b);
+      if (typeof va === 'string') return va.localeCompare(vb, 'tr-TR') * factor;
+      return (va - vb) * factor;
+    });
+  }
+
+  // Arama + kategori filtresi + kritik stok filtresi + sıralama
+  function applyFilters() {
     const term = normalizeTR(searchInput ? searchInput.value : '');
-    const filtered = inventory.filter(item =>
+    const category = filterCategory ? filterCategory.value : 'all';
+    const onlyCritical = filterCritical ? filterCritical.checked : false;
+
+    let result = inventory.filter(item =>
       normalizeTR(item.name).includes(term) ||
       normalizeTR(item.code).includes(term) ||
       normalizeTR(item.location).includes(term) ||
       normalizeTR(item.category).includes(term)
     );
-    if (searchInfo) searchInfo.textContent = term ? `${filtered.length} sonuç` : '';
-    render(filtered);
+
+    if (category !== 'all') result = result.filter(item => item.category === category);
+    if (onlyCritical) result = result.filter(item => item.quantity < CRITICAL_LIMIT);
+
+    const sortValue = sortSelect ? sortSelect.value : 'default';
+    if (sortValue !== 'default') {
+      const [key, direction] = sortValue.split('-');
+      result = sortItems(result, key, direction);
+    }
+
+    // Tablo başlıklarındaki sıralama okunu güncelle
+    sortableHeaders.forEach(th => {
+      th.classList.remove('sort-asc', 'sort-desc');
+      if (sortValue !== 'default' && sortValue.startsWith(th.dataset.sortKey + '-')) {
+        th.classList.add(sortValue.endsWith('-desc') ? 'sort-desc' : 'sort-asc');
+      }
+    });
+
+    const isFiltered = term || category !== 'all' || onlyCritical;
+    if (searchInfo) searchInfo.textContent = isFiltered ? `${result.length} sonuç` : '';
+    render(result);
   }
 
   if (searchInput) {
-    searchInput.addEventListener('input', applySearch);
+    searchInput.addEventListener('input', applyFilters);
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         searchInput.value = '';
-        applySearch();
+        applyFilters();
       }
     });
   }
+  if (filterCategory) filterCategory.addEventListener('change', applyFilters);
+  if (filterCritical) filterCritical.addEventListener('change', applyFilters);
+  if (sortSelect) sortSelect.addEventListener('change', applyFilters);
+
+  // Tablo başlığına tıklayınca sırala (tekrar tıklayınca yön değişir)
+  sortableHeaders.forEach(th => {
+    th.addEventListener('click', () => {
+      if (!sortSelect) return;
+      const key = th.dataset.sortKey;
+      const current = sortSelect.value;
+      const next = current === key + '-asc' ? key + '-desc' : key + '-asc';
+      // Seçim kutusunda bu seçenek yoksa geçici olarak ekle
+      if (!sortSelect.querySelector(`option[value="${next}"]`)) {
+        const opt = document.createElement('option');
+        opt.value = next;
+        opt.textContent = th.textContent.trim() + (next.endsWith('-asc') ? ' (Artan)' : ' (Azalan)');
+        sortSelect.appendChild(opt);
+      }
+      sortSelect.value = next;
+      applyFilters();
+    });
+  });
 
   // Modal içindeki canlı vergi hesaplaması
   function updateModalTax() {
@@ -372,10 +492,10 @@ function initInventoryConsole() {
 
       inventory.push(newProduct);
       closeModal();
-      render();
+      applyFilters();
     });
   }
 
   // İlk render
-  render();
+  applyFilters();
 }

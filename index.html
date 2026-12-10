@@ -568,6 +568,32 @@
             <input type="search" id="console-search-input" class="search-input" placeholder="Ürün adı, kodu (örn: KBL-101) veya konum ile ara..." aria-label="Stokta ara">
             <span class="search-result-info mono" id="console-search-info"></span>
           </div>
+
+          <!-- Filtreleme ve Sıralama Kontrolleri -->
+          <div class="console-filters">
+            <select id="filter-category" class="input-field filter-select" aria-label="Kategoriye göre filtrele">
+              <option value="all">Tüm Kategoriler</option>
+              <option value="Kablo & Tel">Kablo &amp; Tel</option>
+              <option value="Aydınlatma">Aydınlatma</option>
+              <option value="Şalt Malzeme">Şalt Malzeme</option>
+              <option value="Hırdavat">Hırdavat</option>
+              <option value="Genel Depo">Genel Depo</option>
+            </select>
+            <select id="sort-select" class="input-field filter-select" aria-label="Sıralama ölçütü">
+              <option value="default">Sırala: Eklenme Sırası</option>
+              <option value="name-asc">Ürün Adı (A → Z)</option>
+              <option value="name-desc">Ürün Adı (Z → A)</option>
+              <option value="price-asc">Birim Fiyat (Artan)</option>
+              <option value="price-desc">Birim Fiyat (Azalan)</option>
+              <option value="qty-asc">Miktar (Azdan Çoğa)</option>
+              <option value="qty-desc">Miktar (Çoktan Aza)</option>
+              <option value="total-desc">Toplam Tutar (Yüksekten)</option>
+            </select>
+            <label class="filter-check">
+              <input type="checkbox" id="filter-critical">
+              Kritik stok (&lt; 10)
+            </label>
+          </div>
           <div class="console-actions">
             <button class="btn btn-primary btn-sm" id="btn-open-modal">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="14" height="14" style="stroke-width: 2.5;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -597,13 +623,13 @@
           <table class="console-table">
             <thead>
               <tr>
-                <th>Ürün Kodu</th>
-                <th>Ürün Tanımı</th>
+                <th class="sortable" data-sort-key="code">Ürün Kodu</th>
+                <th class="sortable" data-sort-key="name">Ürün Tanımı</th>
                 <th>Kategori & Konum</th>
-                <th>Miktar / Birim</th>
-                <th>Birim Fiyat</th>
+                <th class="sortable" data-sort-key="qty">Miktar / Birim</th>
+                <th class="sortable" data-sort-key="price">Birim Fiyat</th>
                 <th>KDV</th>
-                <th>Toplam Tutar</th>
+                <th class="sortable" data-sort-key="total">Toplam Tutar</th>
                 <th style="text-align: right;">İşlemler</th>
               </tr>
             </thead>

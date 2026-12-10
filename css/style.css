@@ -1071,6 +1071,77 @@ mark.search-hit {
   pointer-events: none;
 }
 
+/* 12.2 FİLTRELEME & SIRALAMA */
+.console-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filter-select {
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.filter-check input {
+  accent-color: var(--color-primary);
+}
+
+.console-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.console-table th.sortable:hover {
+  color: var(--color-primary);
+}
+
+.console-table th.sortable::after {
+  content: ' ↕';
+  opacity: 0.35;
+}
+
+.console-table th.sort-asc::after {
+  content: ' ↑';
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+.console-table th.sort-desc::after {
+  content: ' ↓';
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+.row-critical td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-warning);
+}
+
+.critical-badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--color-warning);
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: var(--radius-full);
+  padding: 1px 7px;
+  vertical-align: middle;
+}
+
 /* 13. MODAL (YENİ ÜRÜN EKLEME) */
 .modal-overlay {
   position: fixed;
