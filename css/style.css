@@ -1025,6 +1025,52 @@ button, input, select, textarea {
   font-size: 0.9rem;
 }
 
+/* 12.1 ARAMA ÖZELLİĞİ (Rehber araması & stok arama bilgisi) */
+.guide-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 auto 28px;
+  max-width: 640px;
+}
+
+.guide-search-box {
+  max-width: none;
+}
+
+.guide-search-count {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.guide-search-empty {
+  text-align: center;
+  color: var(--color-text-muted);
+  padding: 24px 0;
+}
+
+.feature-card.is-hidden {
+  display: none;
+}
+
+mark.search-hit {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.search-result-info {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
 /* 13. MODAL (YENİ ÜRÜN EKLEME) */
 .modal-overlay {
   position: fixed;

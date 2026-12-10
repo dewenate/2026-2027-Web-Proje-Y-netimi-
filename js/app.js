@@ -9,7 +9,83 @@ document.addEventListener('DOMContentLoaded', () => {
   initTaxCalculator();
   initMobileMenu();
   initInventoryConsole();
+  initGuideSearch();
 });
+
+/**
+ * Yardımcı: Türkçe karakterleri dikkate alan küçük harfe çevirme
+ */
+function normalizeTR(text) {
+  return (text || '').toLocaleLowerCase('tr-TR').trim();
+}
+
+/**
+ * 5. Rehber Arama Özelliği
+ * Modül kartlarında başlık, açıklama ve madde metinlerinde anlık arama yapar,
+ * eşleşen kelimeleri vurgular ve sonuç sayısını gösterir.
+ */
+function initGuideSearch() {
+  const input = document.getElementById('guide-search-input');
+  const countEl = document.getElementById('guide-search-count');
+  const emptyEl = document.getElementById('guide-search-empty');
+  const cards = document.querySelectorAll('#moduller .feature-card');
+
+  if (!input || !cards.length) return;
+
+  // Vurgulama yapılacak metin alanlarının orijinal hallerini sakla
+  const textNodes = [];
+  cards.forEach(card => {
+    card.querySelectorAll('.feature-heading, .feature-text, .feature-list-item span').forEach(el => {
+      textNodes.push({ el, card, original: el.textContent });
+    });
+  });
+
+  const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapeHTML = (s) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function runSearch() {
+    const term = normalizeTR(input.value);
+    let visible = 0;
+
+    cards.forEach(card => {
+      const haystack = normalizeTR(card.textContent);
+      const match = !term || haystack.includes(term);
+      card.classList.toggle('is-hidden', !match);
+      if (match) visible++;
+    });
+
+    // Eşleşen kelimeleri <mark> ile vurgula
+    textNodes.forEach(({ el, original }) => {
+      if (!term) {
+        el.textContent = original;
+        return;
+      }
+      const regex = new RegExp('(' + escapeRegExp(term) + ')', 'giu');
+      el.innerHTML = escapeHTML(original).replace(regex, '<mark class="search-hit">$1</mark>');
+    });
+
+    if (countEl) countEl.textContent = term ? `${visible} / ${cards.length} modül` : `${cards.length} modül`;
+    if (emptyEl) emptyEl.hidden = visible !== 0;
+  }
+
+  input.addEventListener('input', runSearch);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      input.value = '';
+      runSearch();
+    }
+  });
+
+  // Klavye kısayolu: "/" tuşu ile rehber aramasına odaklan
+  document.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      e.preventDefault();
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+}
 
 /**
  * 1. Modül Ekran Görüntüleri & Sekme (Tab) Değiştirici
@@ -211,17 +287,28 @@ function initInventoryConsole() {
     });
   }
 
-  // Arama filtresi
+  // Arama filtresi (Türkçe karakter uyumlu, sonuç sayısı göstergeli)
+  const searchInfo = document.getElementById('console-search-info');
+
+  function applySearch() {
+    const term = normalizeTR(searchInput ? searchInput.value : '');
+    const filtered = inventory.filter(item =>
+      normalizeTR(item.name).includes(term) ||
+      normalizeTR(item.code).includes(term) ||
+      normalizeTR(item.location).includes(term) ||
+      normalizeTR(item.category).includes(term)
+    );
+    if (searchInfo) searchInfo.textContent = term ? `${filtered.length} sonuç` : '';
+    render(filtered);
+  }
+
   if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      const term = e.target.value.toLowerCase().trim();
-      const filtered = inventory.filter(item => 
-        item.name.toLowerCase().includes(term) ||
-        item.code.toLowerCase().includes(term) ||
-        item.location.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term)
-      );
-      render(filtered);
+    searchInput.addEventListener('input', applySearch);
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        searchInput.value = '';
+        applySearch();
+      }
     });
   }
 

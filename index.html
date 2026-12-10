@@ -148,6 +148,19 @@
         <p class="section-desc">Karmaşık stok ve sevkiyat süreçlerini sade, hızlı ve hatasız hale getirmek için kurgulandı.</p>
       </div>
 
+      <!-- Rehber Arama Çubuğu: modül kartlarında anlık arama -->
+      <div class="guide-search" role="search">
+        <div class="console-search guide-search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="guide-search-input" class="search-input" placeholder="Rehberde ara: stok, KDV, kargo, raf, cari..." aria-label="Modüllerde ara">
+        </div>
+        <span class="guide-search-count mono" id="guide-search-count" aria-live="polite">6 modül</span>
+      </div>
+      <p class="guide-search-empty" id="guide-search-empty" hidden>Aramanıza uygun modül bulunamadı. Farklı bir kelime deneyin.</p>
+
       <div class="feature-grid">
         <!-- Kart 1: Raf ve Konumlandırma -->
         <article class="feature-card">
@@ -552,7 +565,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="console-search-input" class="search-input" placeholder="Ürün adı, kodu (örn: KBL-101) veya konum ile ara...">
+            <input type="search" id="console-search-input" class="search-input" placeholder="Ürün adı, kodu (örn: KBL-101) veya konum ile ara..." aria-label="Stokta ara">
+            <span class="search-result-info mono" id="console-search-info"></span>
           </div>
           <div class="console-actions">
             <button class="btn btn-primary btn-sm" id="btn-open-modal">
