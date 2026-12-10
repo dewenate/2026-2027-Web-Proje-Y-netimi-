@@ -18,3 +18,9 @@ Aİ YA SORDUĞUM SORU:Şimdi senden bu sitemizin yeni yazılımını yapmanı is
 Aİ NİN VERDİĞİ CEVAP:Prototiplerimi Localden çekip gerekli arayüz oluşturmasını yaptım ve ek olarak local dosyasında  css javascript html kodları ile düzenledim 
 index.html style.css main.js
 nasıl yararlandım:Gerekli bilgileri kendimn kontrol ederek temele çıkarttığı kodları kendim çalışarak düzelttim 
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(CLAUDE) 11.12.2026
+Aİ a sorduğum Soru: GitHub üzerinde en az dört Issue oluştur, issue'lara açıklama ve etiket ekle, en az iki branch aç; projeye arama, filtreleme/sıralama ve yeni bir kullanıcı etkileşimi ekleyip ilgili branch'ler üzerinden GitHub'a gönder.
+Ai nin verdiği cevap: 4 Issue (etiketli) açıldı; feature/arama, feature/filtre-siralama ve feature/kullanici-etkilesimi branch'lerinde index.html, css/style.css ve js/app.js güncellendi.
+bu cevabı nasıl kullandım: (Buraya kendi değerlendirmenizi yazın: kodu VS Code'da Live Server ile açıp kontrol ettim vb.)
