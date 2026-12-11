@@ -24,3 +24,9 @@ nasıl yararlandım:Gerekli bilgileri kendimn kontrol ederek temele çıkarttı�
 Aİ a sorduğum Soru: GitHub üzerinde en az dört Issue oluştur, issue'lara açıklama ve etiket ekle, en az iki branch aç; projeye arama, filtreleme/sıralama ve yeni bir kullanıcı etkileşimi ekleyip ilgili branch'ler üzerinden GitHub'a gönder.
 Ai nin verdiği cevap: 4 Issue (etiketli) açıldı; feature/arama, feature/filtre-siralama ve feature/kullanici-etkilesimi branch'lerinde index.html, css/style.css ve js/app.js güncellendi.
 bu cevabı nasıl kullandım: (Buraya kendi değerlendirmenizi yazın: kodu VS Code'da Live Server ile açıp kontrol ettim vb.)
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(CLAUDE) 11.12.2026 — Panel ve üyelik sistemi
+Aİ a sorduğum Soru: Siteyi yayına alacağız. Kayıt (e-posta) ve giriş (kullanıcı adı veya e-posta) olsun, şifreler şifrelensin, SQL veritabanı kurulsun. İlk girişte atlanabilir bir eğitim, ardından şirket adı ve logo paneli gelsin. Site kaydırmalı sayfa yerine sayfalara bölünmüş bir panel olsun, menü sağda fareyle açılsın. Herkes yalnızca kendi kayıtlarını görsün; bizim için ayrı bir admin paneli olsun. Tasarımı verdiğim apple-design skill'i ile animasyonlu ve ambiyanslı yap.
+Ai nin verdiği cevap: PHP + MySQL API (Argon2id şifre, CSRF, deneme kilidi), sql/schema.sql, api/kurulum.php ile tek seferlik admin kurulumu; tek sayfalık panel (router), sağda yay animasyonlu menü, sesli dinlenebilen tanıtım, şirket/logo kurulumu, stok-hareket-kargo-KDV-rehber-ayarlar sayfaları ve yönetici paneli. feature/panel-uyelik branch'inde.
+bu cevabı nasıl kullandım: (Buraya kendi değerlendirmenizi yazın)
