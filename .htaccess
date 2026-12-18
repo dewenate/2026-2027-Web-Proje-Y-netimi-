@@ -1,0 +1,26 @@
+# AKBABA DEPO - Apache / cPanel ayarları
+Options -Indexes
+
+# HTTPS'e yönlendir (SSL sertifikası kurulduktan sonra çalışır)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Proje dışı / gizli klasörler web'den görünmesin
+  RewriteRule ^(\.git|sql|1-hafta|2026-2027-Web-Proje-Y-netimi-)(/|$) - [F,L]
+</IfModule>
+
+# Markdown notları ve gizli dosyalar
+<FilesMatch "(\.md|\.sql|^\..*)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
