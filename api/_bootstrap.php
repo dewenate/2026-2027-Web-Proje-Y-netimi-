@@ -231,7 +231,7 @@ function current_user(): ?array
         return null;
     }
     $user = db_one(
-        'SELECT id, username, email, role, is_active, tutorial_done, created_at, last_login_at
+        'SELECT id, username, email, role, is_active, tutorial_done, created_at, last_login_at, password_hash
          FROM users WHERE id = ?',
         [$_SESSION['uid']]
     );
@@ -239,7 +239,46 @@ function current_user(): ?array
         unset($_SESSION['uid']);
         return null;
     }
+    // Şifre değiştiyse (kullanıcı değiştirdi ya da yönetici sıfırladı) diğer cihazlardaki
+    // açık oturumlar geçersiz olur: çalınan bir oturum şifre değişince işe yaramaz.
+    $fp = password_fingerprint($user['password_hash']);
+    if (!isset($_SESSION['pwfp'])) {
+        $_SESSION['pwfp'] = $fp;                // bu sürümden önce açılmış oturumlar
+    } elseif (!hash_equals($_SESSION['pwfp'], $fp)) {
+        unset($_SESSION['uid'], $_SESSION['pwfp']);
+        return null;
+    }
+    unset($user['password_hash']);
     return $user;
+}
+
+/** Şifre özetinin özeti: oturumda saklanır, şifrenin kendisi ya da hash'i saklanmaz */
+function password_fingerprint(string $hash): string
+{
+    return hash('sha256', 'akbaba-oturum|' . $hash);
+}
+
+/**
+ * Oturum açıkken şifre isteyen işlemler (şifre değiştirme, hesap silme) için
+ * deneme sınırı: 15 dakikada 5 hatalı denemeden sonra geçici olarak durur.
+ */
+function guard_password_attempts(int $userId): void
+{
+    $row = db_one(
+        'SELECT COUNT(*) AS n FROM login_attempts WHERE identifier = ? AND success = 0 AND created_at > NOW() - INTERVAL 15 MINUTE',
+        ['sifre:' . $userId]
+    );
+    if ((int) $row['n'] >= 5) {
+        fail('Çok fazla hatalı şifre denemesi. 15 dakika sonra tekrar deneyin.', 429);
+    }
+}
+
+function record_password_attempt(int $userId, bool $ok): void
+{
+    db_run(
+        'INSERT INTO login_attempts (identifier, ip_address, success) VALUES (?, ?, ?)',
+        ['sifre:' . $userId, client_ip(), $ok ? 1 : 0]
+    );
 }
 
 function require_user(): array
@@ -333,6 +372,35 @@ function company_out(array $c): array
     ];
 }
 
+/* ---------------------------------------------------------------------------
+ * Profil fotoğrafı (api/avatar.php)
+ * ------------------------------------------------------------------------- */
+const AVATAR_TABLE_SQL = 'CREATE TABLE IF NOT EXISTS user_avatars (
+  user_id     INT UNSIGNED NOT NULL,
+  image       MEDIUMBLOB   NOT NULL,
+  mime        VARCHAR(40)  NOT NULL,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_avatars_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+/** Tablo yoksa oluştur (canlı sunucuda elle SQL çalıştırmak gerekmesin) */
+function ensure_avatar_table(): void
+{
+    db()->exec(AVATAR_TABLE_SQL);
+}
+
+/** Fotoğraf adresi (sürümlü) ya da fotoğraf yoksa null */
+function avatar_url(int $userId): ?string
+{
+    try {
+        $row = db_one('SELECT updated_at FROM user_avatars WHERE user_id = ?', [$userId]);
+    } catch (PDOException $e) {
+        return null;                            // tablo henüz oluşmadı
+    }
+    return $row ? 'api/avatar.php?u=' . $userId . '&v=' . strtotime((string) $row['updated_at']) : null;
+}
+
 /** Hareket defterine kayıt düş */
 function log_movement(int $companyId, ?int $productId, string $code, string $name, string $type, int $qty, int $balance, ?string $note, int $userId): void
 {
@@ -341,6 +409,42 @@ function log_movement(int $companyId, ?int $productId, string $code, string $nam
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [$companyId, $productId, $code, $name, $type, $qty, $balance, $note ?: null, $userId]
     );
+}
+
+/** Formdan gelen ürün alanlarını doğrula (products.php ve admin.php ortak kullanır) */
+function product_fields(): array
+{
+    $f = [
+        'code' => mb_strtoupper(str_in('code', 32)),
+        'name' => str_in('name', 160),
+        'category' => str_in('category', 60),
+        'location' => mb_strtoupper(str_in('location', 40)),
+        'unit' => str_in('unit', 16),
+        'unit_price' => round(float_in('unitPrice'), 2),
+        'tax_rate' => float_in('taxRate', 20),
+    ];
+    if (!preg_match('/^[A-Z0-9ÇĞİÖŞÜ._\-\/]{2,32}$/u', $f['code'])) {
+        fail('Ürün kodu 2-32 karakter olmalı (harf, rakam, - . _ /).', 422, ['field' => 'code']);
+    }
+    if (mb_strlen($f['name']) < 2) {
+        fail('Ürün adı gerekli.', 422, ['field' => 'name']);
+    }
+    if (!in_array($f['category'], CATEGORIES, true)) {
+        fail('Geçersiz kategori.', 422, ['field' => 'category']);
+    }
+    if ($f['location'] === '') {
+        fail('Raf / konum gerekli.', 422, ['field' => 'location']);
+    }
+    if (!in_array($f['unit'], UNITS, true)) {
+        fail('Geçersiz birim.', 422, ['field' => 'unit']);
+    }
+    if ($f['unit_price'] < 0 || $f['unit_price'] > 9999999999) {
+        fail('Fiyat geçersiz.', 422, ['field' => 'unitPrice']);
+    }
+    if (!in_array((int) $f['tax_rate'], TAX_RATES, true)) {
+        fail('KDV oranı 0, 1, 10 veya 20 olmalı.', 422, ['field' => 'taxRate']);
+    }
+    return $f;
 }
 
 const CATEGORIES = ['Kablo & Tel', 'Aydınlatma', 'Şalt Malzeme', 'Hırdavat', 'Genel Depo'];

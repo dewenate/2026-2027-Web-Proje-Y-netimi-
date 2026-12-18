@@ -10,7 +10,7 @@
    ========================================================================== */
 const State = {
   csrf: '',
-  user: null,      // { id, username, email, role, tutorialDone }
+  user: null,      // { id, username, email, role, tutorialDone, avatarUrl, createdAt, lastLoginAt }
   company: null    // { id, code, name, logoUrl, criticalLimit }
 };
 
@@ -18,10 +18,21 @@ const State = {
 const APP = {
   name: 'Akbaba Depo',
   vendor: 'Akbaba Software',
+  credit: 'Akbaba Software katkılarıyla',
+  developer: 'Hasan Akbaba',
   version: '2.0.0',
   course: '2026-2027 Web Proje Yönetimi',
   year: 2026
 };
+
+/**
+ * Akbaba Software amblemi (kalkan + akbaba). Görsel: img/akbaba-mark.jpg (96 px) ve @2x (192 px).
+ * size: '' (22 px) | 'md' (32 px) | 'lg' (46 px). Yanında marka adı yazdığı için alt metni boş.
+ */
+function vendorLogo(size = '') {
+  const px = { '': 22, md: 32, lg: 46 }[size] || 22;
+  return `<img class="vendor-mark${size ? ' vendor-mark-' + size : ''}" src="img/akbaba-mark.jpg" srcset="img/akbaba-mark@2x.jpg 2x" width="${px}" height="${px}" alt="" decoding="async">`;
+}
 
 /** Akbaba Software'in bu üründeki katkıları (alt bilgide listelenir) */
 const VENDOR_CONTRIBUTIONS = [
@@ -50,6 +61,38 @@ function esc(value) {
 
 function normalizeTR(text) {
   return (text || '').toLocaleLowerCase('tr-TR').trim();
+}
+
+/**
+ * Arama kelimesi bir kaydın ID'sine uyuyor mu?
+ * "#12" → yalnızca ID'si tam 12 olan kayıt; "12" → ID'si 12 olan kayıt (diğer alanlarda da aranır).
+ */
+function matchesId(word, id) {
+  const m = /^#?(\d+)$/.exec(word);
+  return !!m && Number(m[1]) === Number(id);
+}
+
+/** "#12" gibi ID'yi panoya kopyalar (http'de de çalışsın diye yedek yöntemli) */
+async function copyId(id) {
+  const text = '#' + id;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  showToast(`${text} kopyalandı. Arama kutusuna yapıştırarak bulabilirsiniz.`, { type: 'info' });
+}
+
+/** Tablodaki tıklanabilir ID etiketi */
+function idTag(id) {
+  return `<button type="button" class="id-tag mono" data-copy-id="${id}" title="ID'yi kopyala" aria-label="ID #${id}, kopyala">#${id}</button>`;
 }
 
 function formatTL(val) {
@@ -99,6 +142,14 @@ function companyMark(company, size = 'md') {
   return `<span class="mark mark-${size} mark-initials">${esc(initials(company ? company.name : '?'))}</span>`;
 }
 
+/** Kullanıcı profil fotoğrafı varsa <img>, yoksa baş harfli yuvarlak rozet */
+function userAvatar(user, size = 'md') {
+  if (user && user.avatarUrl) {
+    return `<span class="avatar avatar-${size}"><img src="${esc(user.avatarUrl)}" alt=""></span>`;
+  }
+  return `<span class="avatar avatar-${size} avatar-initials">${esc(initials(user ? user.username : '?'))}</span>`;
+}
+
 /* ==========================================================================
    3. İkonlar (tek çizgi kalınlığında, aynı ızgarada)
    ========================================================================== */
@@ -118,6 +169,7 @@ const Icon = (() => {
     plus: wrap('<path d="M12 5v14M5 12h14"/>'),
     minus: wrap('<path d="M5 12h14"/>'),
     search: wrap('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    filter: wrap('<path d="M3 5h18M6 12h12M10 19h4"/>'),
     trash: wrap('<path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>'),
     edit: wrap('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>'),
     alert: wrap('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>'),
@@ -132,6 +184,9 @@ const Icon = (() => {
     pause: wrap('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'),
     users: wrap('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
     key: wrap('<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>'),
+    user: wrap('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+    camera: wrap('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
+    play: wrap('<path d="M7 5v14l11-7z"/>'),
     lock: wrap('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>')
   };
 })();
@@ -403,6 +458,7 @@ const Router = (() => {
   }
 
   function match(hash) {
+    hash = hash.split('?')[0];               // #/admin/kayitlar?ara=X → sorgu kısmı eşleşmeye girmez
     for (const r of routes) {
       const m = hash.match(r.regex);
       if (m) {
@@ -418,6 +474,8 @@ const Router = (() => {
   function guard(hash) {
     const u = State.user;
     const isAuthPage = hash === '#/giris' || hash === '#/kayit';
+    // Tanıtım (ana site) ve yasal metinler herkese açık
+    if (['#/vitrin', '#/kvkk', '#/cerez', '#/kosullar'].includes(hash)) return null;
     if (!u) return isAuthPage ? null : '#/giris';
     if (u.role === 'admin') return hash.startsWith('#/admin') ? null : '#/admin';
     if (hash.startsWith('#/admin')) return '#/panel';

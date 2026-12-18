@@ -78,13 +78,13 @@ function authFrame(inner) {
       <div class="auth-copy">
         <span class="eyebrow">Akbaba Depo · Perakende Depo Bilgi Sistemi</span>
         <p class="auth-headline">Her ürün kendi rafında.<br>Her hareket kayıt altında.</p>
-        <p class="auth-sub">Stok, giriş-çıkış defteri, kargo ve KDV hesabı tek panelde. Verileriniz yalnızca size görünür.</p>
+        <p class="auth-sub">Stok, giriş-çıkış defteri, kargo ve KDV hesabı tek panelde. Şirketinizin kayıtlarını diğer kullanıcılar göremez.</p>
       </div>
       <div class="auth-side">
         <div class="auth-card" id="auth-card">${inner}</div>
         <p class="auth-sign">
-          <span class="vendor-mark">AS</span>
-          <span><strong>${esc(APP.vendor)}</strong> ürünüdür · v${esc(APP.version)} · KVKK uyumlu</span>
+          ${vendorLogo()}
+          <span><strong>${esc(APP.vendor)}</strong> katkılarıyla · v${esc(APP.version)} · <a href="#/kvkk">KVKK</a> · <a href="#/cerez">Çerezler</a> · <a href="#/kosullar">Koşullar</a></span>
         </p>
       </div>
     </div>`;
@@ -122,6 +122,39 @@ function afterAuth(data) {
   else if (!u.tutorialDone) Router.go('#/egitim');
   else if (!State.company) Router.go('#/sirket-kurulum');
   else Router.go('#/panel');
+}
+
+/* ==========================================================================
+   #/vitrin — Ana site (tanıtım). Herkese açık; yönetici panelindeki
+   "Ana siteye dön" düğmesi buraya gelir.
+   ========================================================================== */
+function viewShowcase(page) {
+  const u = State.user;
+  const home = !u ? null : u.role === 'admin' ? '#/admin' : '#/panel';
+  const features = [
+    ['box', 'Stok', 'Ürün kodu, raf, birim ve fiyatla eksiksiz stok kartları; kritik stok uyarısı.'],
+    ['swap', 'Giriş / çıkış defteri', 'Her hareket kim, ne zaman, kaç adet bilgisiyle kayıt altında.'],
+    ['truck', 'Kargo takibi', 'Gelen ve giden gönderilerin durumunu tek listede izleyin.'],
+    ['percent', 'KDV hesabı', 'Vergili / vergisiz fiyatları anında hesaplayın.']
+  ];
+  page.innerHTML = authFrame(`
+    <span class="eyebrow eyebrow-brand">${vendorLogo('md')}${esc(APP.credit)}</span>
+    <h1 class="auth-title">${esc(APP.name)}</h1>
+    <p class="auth-lead">Perakende ve depo işletmeleri için stok, hareket, kargo ve KDV yönetimi tek panelde.</p>
+    <ul class="showcase-list">
+      ${features.map(([icon, title, text]) => `
+        <li>
+          <span class="contrib-icon">${Icon[icon]}</span>
+          <span><strong>${title}</strong><small>${text}</small></span>
+        </li>`).join('')}
+    </ul>
+    <div class="showcase-actions">
+      ${home
+        ? `<a class="btn btn-primary btn-block" href="${home}">${u.role === 'admin' ? 'Yönetim paneline dön' : 'Panele git'}</a>`
+        : `<a class="btn btn-primary btn-block" href="#/giris">Giriş yap</a>
+           <a class="btn btn-ghost btn-block" href="#/kayit">Kayıt ol</a>`}
+    </div>`);
+  AuthScene.attach(page);
 }
 
 /* ==========================================================================
@@ -191,6 +224,13 @@ function viewRegister(page) {
         <li data-rule="digit">Bir rakam</li>
       </ul>
       ${passwordField('password2', 'Şifre (tekrar)', 'new-password')}
+      <div class="field">
+        <label class="legal-check">
+          <input type="checkbox" name="terms" id="f-terms" required>
+          <span><a href="#/kosullar" target="_blank" rel="noopener">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum.</span>
+        </label>
+      </div>
+      <p class="field-hint legal-note">Kişisel verileriniz <a href="#/kvkk" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a> kapsamında, hesabınızı yönetmek ve güvenliğini sağlamak için işlenir.</p>
       <div class="form-error-slot"></div>
       <button class="btn btn-primary btn-block" type="submit">Kayıt ol</button>
     </form>
@@ -220,12 +260,13 @@ function viewRegister(page) {
     if (!/^[A-Za-z0-9_.]{3,32}$/.test(data.username)) return showFieldError(form, 'username', '3-32 karakter; harf, rakam, nokta veya alt çizgi.');
     if (!Object.values(rules).every(r => r(data.password))) return showFieldError(form, 'password', 'Şifre kurallarını tamamlayın.');
     if (data.password !== data.password2) return showFieldError(form, 'password2', 'Şifreler aynı değil.');
+    if (!$('#f-terms', form).checked) return showFieldError(form, 'terms', 'Devam etmek için Kullanım Koşulları\'nı kabul edin.');
 
     withBusy(form.querySelector('[type=submit]'), async () => {
       try {
         const res = await api('auth.php?action=register', {
           method: 'POST',
-          body: { email: data.email, username: data.username, password: data.password }
+          body: { email: data.email, username: data.username, password: data.password, terms: true }
         });
         afterAuth(res);
         showToast('Hesabınız oluşturuldu.');

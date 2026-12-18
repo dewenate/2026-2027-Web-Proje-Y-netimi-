@@ -4,7 +4,7 @@
  * Saf Vanilla JavaScript (harici kütüphane yok).
  *
  * Yükleme sırası (index.html):
- *   motion.js → core.js → layout.js → auth.js → onboarding.js → pages.js → admin.js → app.js
+ *   motion.js → core.js → backdrop.js → layout.js → auth.js → onboarding.js → pages.js → account.js → admin.js → app.js
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -19,6 +19,10 @@ function initRoutes() {
   Router.add('#/kayit', viewRegister, { layout: 'screen', title: 'Kayıt ol' });
   Router.add('#/egitim', viewTutorial, { layout: 'screen', title: 'Tanıtım' });
   Router.add('#/sirket-kurulum', viewCompanySetup, { layout: 'screen', title: 'Şirket profili' });
+  Router.add('#/vitrin', viewShowcase, { layout: 'screen', title: 'Ana sayfa' });
+  Router.add('#/kvkk', viewPrivacy, { layout: 'screen', title: 'KVKK Aydınlatma Metni' });
+  Router.add('#/cerez', viewCookies, { layout: 'screen', title: 'Çerez Bilgilendirmesi' });
+  Router.add('#/kosullar', viewTerms, { layout: 'screen', title: 'Kullanım Koşulları' });
 
   // Kullanıcı paneli
   Router.add('#/panel', viewDashboard, { layout: 'shell', title: 'Genel bakış' });
@@ -28,11 +32,13 @@ function initRoutes() {
   Router.add('#/kdv', viewTax, { layout: 'shell', title: 'KDV hesabı' });
   Router.add('#/rehber', viewGuide, { layout: 'shell', title: 'Kullanım rehberi' });
   Router.add('#/ayarlar', viewSettings, { layout: 'shell', title: 'Şirket ayarları' });
+  Router.add('#/hesap', viewAccount, { layout: 'shell', title: 'Hesabım' });
 
   // Yönetici paneli
-  Router.add('#/admin', viewAdmin, { layout: 'shell', title: 'Şirketler' });
+  Router.add('#/admin', viewAdmin, { layout: 'shell', title: 'Genel durum' });
+  Router.add('#/admin/kayitlar', viewAdminRecords, { layout: 'shell', title: 'Kayıt yönetimi' });
   Router.add('#/admin/sirket/:id', viewAdminCompany, { layout: 'shell', title: 'Şirket detayı' });
-  Router.add('#/admin/hesap', viewAdminAccount, { layout: 'shell', title: 'Yönetici hesabı' });
+  Router.add('#/admin/hesap', viewAccount, { layout: 'shell', title: 'Hesabım' });
 }
 
 /** Oturumu sunucudan öğren, sonra doğru sayfayı aç */
@@ -47,8 +53,9 @@ async function initApp() {
         <strong>Sunucuya bağlanılamadı</strong>
         <p>${esc(err.message)}</p>
         <p class="cell-muted">Site PHP desteği olan bir sunucuda (cPanel, XAMPP) çalışmalıdır; dosyayı doğrudan açmak veya Live Server yeterli değildir.</p>
-        <button type="button" class="btn btn-primary" onclick="location.reload()">Tekrar dene</button>
+        <button type="button" class="btn btn-primary" id="boot-retry">Tekrar dene</button>
       </div>`;
+    $('#boot-retry', boot).addEventListener('click', () => location.reload());
     return;
   }
   boot.remove();

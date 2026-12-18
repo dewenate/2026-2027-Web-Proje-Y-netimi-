@@ -129,3 +129,16 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 -- Admin hesabı burada OLUŞTURULMAZ (repo herkese açık, şifre buraya yazılmamalı).
 -- Tabloları içe aktardıktan sonra tarayıcıdan  /api/kurulum.php  sayfasını açıp
 -- admin kullanıcı adı ve şifresini belirleyin. Sayfa bir kez çalışır, sonra kilitlenir.
+
+-- --------------------------------------------------------------------------
+-- 7. Profil fotoğrafları (kullanıcı başına bir tane)
+--    api/avatar.php ilk yüklemede bu tabloyu kendisi de oluşturur.
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_avatars (
+  user_id     INT UNSIGNED NOT NULL,
+  image       MEDIUMBLOB   NOT NULL,
+  mime        VARCHAR(40)  NOT NULL,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_avatars_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

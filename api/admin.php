@@ -5,6 +5,13 @@
  *   GET  admin.php?action=company&id=N     → şirket detayı: ürünler, hareketler, kargolar
  *   POST admin.php?action=reset_password   → { userId } geçici şifre üretir (bir kez gösterilir)
  *   POST admin.php?action=toggle_active    → { userId } hesabı durdur / aç
+ *
+ *   Kayıt yönetimi (CRUD) — tüm şirketlerin ürünleri:
+ *   GET  admin.php?action=products         → tüm ürünler + şirket listesi
+ *   POST admin.php?action=product_create   → { companyId, code, name, category, location, unit, quantity, unitPrice, taxRate }
+ *   POST admin.php?action=product_update   → { id, ...aynı alanlar } (miktar değişirse hareket defterine yazılır)
+ *   POST admin.php?action=product_delete   → { id }
+ *   Değişiklikler aynı tabloya yazıldığı için kullanıcının panelinde anında görünür.
  */
 
 require __DIR__ . '/_bootstrap.php';
@@ -21,6 +28,44 @@ function temp_password(int $length = 12): string
     }
     // En az bir rakam garantisi (şifre kuralı)
     return $out . random_int(2, 9);
+}
+
+/** Ürün + şirket adı (yönetici tablosu için) */
+function admin_product_out(array $p): array
+{
+    return product_out($p) + [
+        'companyId' => (int) $p['company_id'],
+        'companyName' => $p['company_name'],
+        'companyCode' => $p['company_code'],
+    ];
+}
+
+function admin_find_product(int $id, bool $lock = false): array
+{
+    $p = db_one(
+        'SELECT p.*, c.name AS company_name, c.code AS company_code
+         FROM products p JOIN companies c ON c.id = p.company_id
+         WHERE p.id = ?' . ($lock ? ' FOR UPDATE' : ''),
+        [$id]
+    );
+    if (!$p) {
+        fail('Kayıt bulunamadı.', 404);
+    }
+    return $p;
+}
+
+/** Miktar alanı: zorunlu, 0 veya pozitif tam sayı */
+function admin_quantity(): int
+{
+    $raw = input()['quantity'] ?? null;
+    if ($raw === null || $raw === '' || !is_numeric($raw) || (int) $raw != $raw) {
+        fail('Stok miktarı tam sayı olmalı.', 422, ['field' => 'quantity']);
+    }
+    $q = (int) $raw;
+    if ($q < 0 || $q > 10000000) {
+        fail('Stok miktarı 0 ile 10.000.000 arasında olmalı.', 422, ['field' => 'quantity']);
+    }
+    return $q;
 }
 
 switch (action()) {
@@ -74,7 +119,15 @@ switch (action()) {
             ];
         }, $rows);
 
+        // Son eklenen kayıtlar (tüm şirketler)
+        $recent = db_all(
+            'SELECT p.*, c.name AS company_name, c.code AS company_code
+             FROM products p JOIN companies c ON c.id = p.company_id
+             ORDER BY p.created_at DESC, p.id DESC LIMIT 6'
+        );
+
         respond([
+            'recent' => array_map('admin_product_out', $recent),
             'totals' => [
                 'users' => (int) $totals['users'],
                 'companies' => (int) $totals['companies'],
@@ -133,6 +186,76 @@ switch (action()) {
         $next = (int) $target['is_active'] ? 0 : 1;
         db_run('UPDATE users SET is_active = ? WHERE id = ?', [$next, $target['id']]);
         respond(['userId' => (int) $target['id'], 'isActive' => (bool) $next]);
+
+    /* ---------------- Kayıt yönetimi (CRUD) ---------------- */
+
+    case 'products':
+        respond([
+            'products' => array_map('admin_product_out', db_all(
+                'SELECT p.*, c.name AS company_name, c.code AS company_code
+                 FROM products p JOIN companies c ON c.id = p.company_id
+                 ORDER BY p.id DESC'
+            )),
+            'companies' => array_map(fn ($c) => ['id' => (int) $c['id'], 'name' => $c['name'], 'code' => $c['code']],
+                db_all('SELECT id, name, code FROM companies ORDER BY name')),
+        ]);
+
+    case 'product_create':
+        require_post();
+        $companyId = int_in('companyId');
+        if (!db_one('SELECT id FROM companies WHERE id = ?', [$companyId])) {
+            fail('Şirket seçin.', 422, ['field' => 'companyId']);
+        }
+        $f = product_fields();
+        $qty = admin_quantity();
+        if (db_one('SELECT id FROM products WHERE company_id = ? AND code = ?', [$companyId, $f['code']])) {
+            fail($f['code'] . ' kodlu ürün bu şirkette zaten kayıtlı.', 409, ['field' => 'code']);
+        }
+
+        db()->beginTransaction();
+        db_run(
+            'INSERT INTO products (company_id, code, name, category, location, quantity, unit, unit_price, tax_rate)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$companyId, $f['code'], $f['name'], $f['category'], $f['location'], $qty, $f['unit'], $f['unit_price'], $f['tax_rate']]
+        );
+        $id = (int) db()->lastInsertId();
+        log_movement($companyId, $id, $f['code'], $f['name'], 'yeni', $qty, $qty, 'Yönetici ekledi', (int) $admin['id']);
+        db()->commit();
+        respond(['product' => admin_product_out(admin_find_product($id))], 201);
+
+    case 'product_update':
+        require_post();
+        $f = product_fields();
+        $qty = admin_quantity();
+
+        db()->beginTransaction();
+        $p = admin_find_product(int_in('id'), true);
+        $companyId = (int) $p['company_id'];
+        if ($f['code'] !== $p['code'] && db_one('SELECT id FROM products WHERE company_id = ? AND code = ?', [$companyId, $f['code']])) {
+            db()->rollBack();
+            fail($f['code'] . ' kodlu başka bir ürün var.', 409, ['field' => 'code']);
+        }
+        db_run(
+            'UPDATE products SET code = ?, name = ?, category = ?, location = ?, quantity = ?, unit = ?, unit_price = ?, tax_rate = ?
+             WHERE id = ?',
+            [$f['code'], $f['name'], $f['category'], $f['location'], $qty, $f['unit'], $f['unit_price'], $f['tax_rate'], $p['id']]
+        );
+        // Miktar değiştiyse kullanıcının hareket defterinde de görünsün
+        $change = $qty - (int) $p['quantity'];
+        if ($change !== 0) {
+            log_movement($companyId, (int) $p['id'], $f['code'], $f['name'], $change > 0 ? 'giris' : 'cikis', abs($change), $qty, 'Yönetici düzeltmesi', (int) $admin['id']);
+        }
+        db()->commit();
+        respond(['product' => admin_product_out(admin_find_product((int) $p['id']))]);
+
+    case 'product_delete':
+        require_post();
+        db()->beginTransaction();
+        $p = admin_find_product(int_in('id'), true);
+        log_movement((int) $p['company_id'], (int) $p['id'], $p['code'], $p['name'], 'silme', (int) $p['quantity'], 0, 'Yönetici sildi', (int) $admin['id']);
+        db_run('DELETE FROM products WHERE id = ?', [$p['id']]);
+        db()->commit();
+        respond(['deleted' => (int) $p['id']]);
 
     default:
         fail('Bilinmeyen işlem.', 404);

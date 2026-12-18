@@ -6,8 +6,10 @@
  *   screen → tam ekran (giriş, kayıt, eğitim, şirket kurulumu)
  *   shell  → uygulama: üst çubuk + sayfa + sağda menü paneli
  *
+ * Menü paneli kullanıcıda sağda, yönetim panelinde SOLDA durur (dock-left).
  * Sağ panel: fare üzerine gelince yay ile açılır, ayrılınca aynı yoldan
- * sağa kapanır. Dokunmatik ekranda parmakla sürüklenir; bırakınca hızına
+ * sağa kapanır. Panelin altındaki kullanıcı satırı ve üst bantaki profil
+ * fotoğrafı "Hesabım" sekmesini açar (profil, şifre, çıkış orada toplanır). Dokunmatik ekranda parmakla sürüklenir; bırakınca hızına
  * göre (momentum) açık ya da kapalı konuma oturur.
  */
 
@@ -22,8 +24,8 @@ const NAV = {
     { href: '#/ayarlar', label: 'Şirket Ayarları', icon: 'gear' }
   ],
   admin: [
-    { href: '#/admin', label: 'Şirketler', icon: 'building' },
-    { href: '#/admin/hesap', label: 'Yönetici Hesabı', icon: 'key' }
+    { href: '#/admin', label: 'Genel Durum', icon: 'panel' },
+    { href: '#/admin/kayitlar', label: 'Kayıt Yönetimi', icon: 'box' }
   ]
 };
 
@@ -47,6 +49,9 @@ const Layout = (() => {
          <span class="dock-label"><strong>${esc(State.company ? State.company.name : '')}</strong><small class="mono">${esc(State.company ? State.company.code : '')}</small></span>`;
 
     const company = State.company;
+    const left = role === 'admin';              // yönetim paneli: sol dikey menü
+    shell.classList.toggle('shell-left', left);
+    const accountHref = role === 'admin' ? '#/admin/hesap' : '#/hesap';
     shell.innerHTML = `
       <header class="topbar">
         <div class="topbar-brand">
@@ -62,9 +67,10 @@ const Layout = (() => {
         <div class="topbar-meta">
           <span class="chip chip-live" title="Sunucu bağlantısı"><span class="live-dot"></span>Canlı</span>
           <span class="chip mono num" id="topbar-clock"></span>
-          <span class="chip chip-vendor" title="${esc(APP.vendor)} tarafından geliştirildi">
-            <span class="vendor-mark">AS</span>${esc(APP.vendor)}
+          <span class="chip chip-vendor" title="${esc(APP.name)}, ${esc(APP.credit)} geliştirildi">
+            ${vendorLogo()}<span>${esc(APP.credit)}</span>
           </span>
+          <a class="topbar-account" href="${accountHref}" title="Hesabım" aria-label="Hesabım: ${esc(State.user.username)}" data-user-avatar="sm">${userAvatar(State.user, 'sm')}</a>
         </div>
         <button type="button" class="icon-btn dock-toggle" id="dock-toggle" aria-label="Menüyü aç" aria-controls="dock">${Icon.panel}</button>
       </header>
@@ -75,7 +81,7 @@ const Layout = (() => {
 
       <div class="dock-scrim" id="dock-scrim"></div>
       <div class="dock-edge" id="dock-edge" aria-hidden="true"></div>
-      <nav class="dock" id="dock" aria-label="Ana menü">
+      <nav class="dock ${left ? 'dock-left' : ''}" id="dock" aria-label="Ana menü">
         <div class="dock-panel" id="dock-panel">
           <div class="dock-brand">${brand}</div>
           <ul class="dock-list">
@@ -88,24 +94,19 @@ const Layout = (() => {
               </li>`).join('')}
           </ul>
           <div class="dock-foot">
-            <div class="dock-user">
-              <span class="dock-avatar">${esc(initials(State.user.username))}</span>
-              <span class="dock-label"><strong>${esc(State.user.username)}</strong><small>${esc(State.user.email)}</small></span>
-            </div>
-            <button type="button" class="dock-link dock-logout" id="btn-logout">
-              <span class="dock-icon">${Icon.logout}</span>
-              <span class="dock-label">Çıkış yap</span>
-            </button>
+            <a class="dock-link dock-user" href="${accountHref}" data-nav="${accountHref}" title="Hesabım">
+              <span class="dock-icon" data-user-avatar="dock">${userAvatar(State.user, 'dock')}</span>
+              <span class="dock-label"><strong>${esc(State.user.username)}</strong><small>Hesabım · profil ve şifre</small></span>
+            </a>
           </div>
         </div>
       </nav>`;
 
-    $('#btn-logout').addEventListener('click', logout);
     $('#to-top').addEventListener('click', () => {
       window.scrollTo({ top: 0, behavior: Motion.prefersReducedMotion() ? 'auto' : 'smooth' });
     });
     startClock();
-    dock = createDock();
+    dock = createDock(left ? -1 : 1);
     shellBuilt = true;
     shellRole = role;
   }
@@ -126,22 +127,22 @@ const Layout = (() => {
   /** Alt bilgi: Akbaba Software katkıları, künye, yasal not */
   function siteFooter(role) {
     const links = role === 'admin'
-      ? [['#/admin', 'Şirketler'], ['#/admin/hesap', 'Yönetici hesabı']]
-      : [['#/rehber', 'Kullanım rehberi'], ['#/egitim', 'Tanıtımı tekrar izle'], ['#/ayarlar', 'Şirket ayarları']];
+      ? [['#/admin', 'Genel durum'], ['#/admin/kayitlar', 'Kayıt yönetimi'], ['#/vitrin', 'Ana site'], ['#/admin/hesap', 'Yönetici hesabı']]
+      : [['#/hesap', 'Hesabım'], ['#/rehber', 'Kullanım rehberi'], ['#/egitim', 'Tanıtımı tekrar izle'], ['#/ayarlar', 'Şirket ayarları']];
     const company = State.company;
     return `
       <footer class="site-footer">
         <div class="footer-beam" aria-hidden="true"></div>
         <div class="footer-inner">
           <section class="footer-brand">
+            <img class="footer-wordmark" src="img/akbaba-logo.jpg" width="240" height="182" alt="Akbaba Software logosu" loading="lazy" decoding="async">
             <div class="footer-logo">
-              <span class="vendor-mark vendor-mark-lg">AS</span>
               <div>
-                <strong>${esc(APP.vendor)}</strong>
-                <small>${esc(APP.name)} · perakende ve depo bilgi sistemi</small>
+                <strong>${esc(APP.name)}</strong>
+                <small>${esc(APP.credit)} · perakende ve depo bilgi sistemi</small>
               </div>
             </div>
-            <p>Bu panel, Akbaba Software'in depo uygulaması temel alınarak tasarlandı ve geliştirildi. Stoktan kargoya, vergiden güvenliğe kadar her modül ekibimizin elinden çıktı.</p>
+            <p>${esc(APP.name)}, ${esc(APP.course)} dersi için ${esc(APP.credit)} geliştirildi. Stok, hareket defteri, kargo, KDV ve güvenlik modülleri Akbaba Software'in depo uygulaması temel alınarak tasarlandı.</p>
             <nav class="footer-links" aria-label="Alt menü">
               ${links.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join('')}
             </nav>
@@ -161,7 +162,8 @@ const Layout = (() => {
           <section class="footer-facts">
             <h2 class="footer-title">Künye</h2>
             <dl>
-              <div><dt>Geliştirici</dt><dd>${esc(APP.vendor)}</dd></div>
+              <div><dt>Geliştiren</dt><dd>${esc(APP.developer)}</dd></div>
+              <div><dt>Katkı</dt><dd>${esc(APP.vendor)}</dd></div>
               <div><dt>Sürüm</dt><dd class="mono">v${esc(APP.version)}</dd></div>
               <div><dt>Ders</dt><dd>${esc(APP.course)}</dd></div>
               ${role === 'admin'
@@ -172,8 +174,8 @@ const Layout = (() => {
         </div>
 
         <div class="footer-bottom">
-          <span>© ${APP.year} ${esc(APP.vendor)}. Tüm hakları saklıdır.</span>
-          <span>6698 sayılı KVKK ve 5846 sayılı FSEK kapsamında verileriniz yalnızca size görünür.</span>
+          <span class="footer-credit">${vendorLogo()}<span>© ${APP.year} ${esc(APP.name)} · ${esc(APP.credit)} geliştirildi.</span></span>
+          <span class="footer-legal"><a href="#/kvkk">KVKK Aydınlatma Metni</a> · <a href="#/cerez">Çerezler</a> · <a href="#/kosullar">Kullanım Koşulları</a></span>
           <button type="button" class="footer-top" id="to-top">Başa dön ↑</button>
         </div>
       </footer>`;
@@ -191,6 +193,11 @@ const Layout = (() => {
     showToast('Güvenli şekilde çıkış yapıldı.', { type: 'info' });
   }
 
+  /** Profil fotoğrafı değişince üst bant ve menüdeki küçük avatarları yerinde güncelle */
+  function refreshAvatar() {
+    $$('[data-user-avatar]').forEach(el => { el.innerHTML = userAvatar(State.user, el.dataset.userAvatar); });
+  }
+
   /** Şirket adı / logosu değişince iskeleti yeniden çiz */
   function reset() {
     shellBuilt = false;
@@ -203,7 +210,8 @@ const Layout = (() => {
   /* ------------------------------------------------------------------------
      Sağ panel (dock) davranışı
      ---------------------------------------------------------------------- */
-  function createDock() {
+  /** side: 1 = sağda (kapalıyken sağa kayar), -1 = solda (sola kayar) */
+  function createDock(side = 1) {
     const nav = $('#dock');
     const panel = $('#dock-panel');
     const scrim = $('#dock-scrim');
@@ -224,7 +232,9 @@ const Layout = (() => {
     measure();
 
     const spring = Motion.spring(closedX, { response: 0.32, damping: 1 }, x => {
-      panel.style.transform = `translate3d(${x}px,0,0)`;
+      panel.style.transform = `translate3d(${side * x}px,0,0)`;
+      // Solda: panel sola kayınca simgeler görünür şeritte kalsın diye içerik ters yöne kayar
+      if (side < 0) panel.style.setProperty('--counter', x + 'px');
       const open = 1 - Math.min(1, Math.max(0, x / closedX));
       nav.style.setProperty('--open', open.toFixed(3));
       scrim.style.opacity = mobileQuery.matches ? String(open) : '0';
@@ -271,17 +281,17 @@ const Layout = (() => {
         decided: false,
         tracker: Motion.velocityTracker()
       };
-      dragging.tracker.add(e.clientX);
+      dragging.tracker.add(e.clientX * side);
     }
     function onMove(e) {
       if (!dragging || e.pointerId !== dragging.id) return;
-      const dx = e.clientX - dragging.startX;
+      const dx = (e.clientX - dragging.startX) * side;   // solda: sola çekmek = kapatmak
       if (!dragging.decided) {
         if (Math.abs(dx) < 10) return;          // küçük titremeleri yok say (histerezis)
         dragging.decided = true;
         e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId);
       }
-      dragging.tracker.add(e.clientX);
+      dragging.tracker.add(e.clientX * side);
       let x = dragging.startOffset + dx;
       if (x < 0) x = -Motion.rubberband(-x, PANEL_W);                 // açık uçta direnç
       if (x > closedX) x = closedX + Motion.rubberband(x - closedX, PANEL_W);
@@ -315,6 +325,7 @@ const Layout = (() => {
 
     return {
       setActive(hash) {
+        hash = hash.split('?')[0];
         $$('.dock-link[data-nav]', nav).forEach(a => {
           const active = hash === a.dataset.nav || (a.dataset.nav !== '#/admin' && hash.startsWith(a.dataset.nav + '/')) ||
             (a.dataset.nav === '#/admin' && hash.startsWith('#/admin/sirket'));
@@ -338,6 +349,7 @@ const Layout = (() => {
     page.className = 'page';
 
     if (meta.layout === 'screen') {
+      Backdrop.stop();                    // tam ekran sayfaların kendi gece sahnesi var
       shell.hidden = true;
       screen.hidden = false;
       screen.replaceChildren(page);
@@ -353,6 +365,7 @@ const Layout = (() => {
       buildShell();
     }
     shell.hidden = false;
+    Backdrop.start();
 
     const view = $('#view');
     view.replaceChildren(page);
@@ -366,5 +379,5 @@ const Layout = (() => {
     await route.view(page, params);
   }
 
-  return { mount, reset, setTitle: t => { const el = $('#page-title'); if (el) el.textContent = t; } };
+  return { mount, reset, logout, refreshAvatar, setTitle: t => { const el = $('#page-title'); if (el) el.textContent = t; } };
 })();

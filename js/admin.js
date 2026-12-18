@@ -3,6 +3,7 @@
  * Dosya: js/admin.js
  *   viewAdmin         → #/admin              Genel durum + tüm şirketler
  *   viewAdminCompany  → #/admin/sirket/:id   Bir şirketin stoğu, hareketleri, kargoları
+ *   viewAdminRecords  → #/admin/kayitlar     Kayıt yönetimi (ürün CRUD, tüm şirketler)
  *   viewAdminAccount  → #/admin/hesap        Yönetici şifresi
  */
 
@@ -74,7 +75,27 @@ async function viewAdmin(page) {
   let accounts = [];
 
   page.innerHTML = `
+    <section class="welcome admin-welcome">
+      <span class="mark mark-lg mark-admin">${Icon.shield}</span>
+      <div>
+        <span class="eyebrow">Yönetim paneli</span>
+        <h2 class="display">Genel durum</h2>
+        <p class="cell-muted">Tüm şirketlerin sayıları canlı olarak veritabanından gelir.</p>
+      </div>
+      <div class="welcome-actions">
+        <a class="btn btn-ghost" href="#/vitrin">${Icon.back}Ana siteye dön</a>
+        <a class="btn btn-primary" href="#/admin/kayitlar?yeni=1">${Icon.plus}Yeni kayıt</a>
+      </div>
+    </section>
     <section class="tiles" id="ad-tiles">${loadingState()}</section>
+    <section class="card admin-recent">
+      <header class="card-head">
+        <h3 class="card-title">Son eklenen kayıtlar</h3>
+        <a class="link" href="#/admin/kayitlar">Tümünü yönet</a>
+      </header>
+      <div class="feed" id="ad-recent"></div>
+    </section>
+    <h3 class="section-title">Şirketler</h3>
     <section class="toolbar">
       <div class="search">
         ${Icon.search}
@@ -150,10 +171,22 @@ async function viewAdmin(page) {
       const res = await api('admin.php?action=overview');
       accounts = res.accounts;
       const t = res.totals;
+      $('#ad-recent', page).innerHTML = res.recent.length ? res.recent.map(p => `
+        <a class="feed-item" href="#/admin/kayitlar?ara=${encodeURIComponent(p.code)}">
+          <span class="move-badge move-giris">${Icon.box}</span>
+          <span class="feed-main">
+            <strong>${esc(p.name)}</strong>
+            <small><span class="mono">#${p.id} · ${esc(p.code)}</span> · ${esc(p.companyName)}</small>
+          </span>
+          <span class="feed-side">
+            <strong class="num">${formatNum(p.quantity)} <span class="cell-muted">${esc(p.unit)}</span></strong>
+            <small>${timeAgo(p.createdAt)}</small>
+          </span>
+        </a>`).join('') : emptyState('box', 'Henüz kayıt yok', 'Şirketler ürün ekledikçe ya da siz “Yeni kayıt” ile eklediğinizde burada görünür.');
       $('#ad-tiles', page).innerHTML =
+        statTile('Toplam kayıt', formatNum(t.products), { sub: 'Tüm şirketlerdeki ürün kartı' }) +
         statTile('Kullanıcı', formatNum(t.users)) +
         statTile('Şirket', formatNum(t.companies)) +
-        statTile('Toplam ürün', formatNum(t.products)) +
         statTile('Toplam depo değeri', formatTL(t.stockValue), { sub: 'KDV dahil, tüm şirketler' }) +
         statTile('Son 7 gün hareket', formatNum(t.movements7d)) +
         statTile('Açık kargo', formatNum(t.openShipments));
@@ -200,6 +233,7 @@ async function viewAdminCompany(page, params) {
         <p class="cell-muted">${esc(owner.username)} · ${esc(owner.email)} · Kayıt ${formatDate(owner.registeredAt, true)} · Son giriş ${timeAgo(owner.lastLoginAt)}</p>
       </div>
       <div class="welcome-actions">
+        <a class="btn btn-ghost" href="#/admin/kayitlar?sirket=${c.id}">${Icon.edit}Kayıtları yönet</a>
         <button type="button" class="btn btn-ghost" id="ac-reset">${Icon.key}Şifre sıfırla</button>
         <button type="button" class="btn ${owner.isActive ? 'btn-ghost' : 'btn-primary'}" id="ac-toggle">${owner.isActive ? 'Hesabı durdur' : 'Aktifleştir'}</button>
       </div>
@@ -288,43 +322,191 @@ async function viewAdminCompany(page, params) {
 }
 
 /* ==========================================================================
-   #/admin/hesap
+   #/admin/kayitlar — Kayıt yönetimi (CRUD)
+   Tüm şirketlerin ürün kartları tek tabloda: ekle, listele/ara, düzenle, sil.
+   Veriler MySQL'de; kullanıcı paneli aynı tabloyu okuduğu için her değişiklik
+   ilgili şirketin Stok sayfasına ve hareket defterine hemen yansır.
+   Adres parametreleri: ?ara=KOD (arama), ?sirket=ID (şirket filtresi), ?yeni=1 (form açık gelir)
    ========================================================================== */
-function viewAdminAccount(page) {
-  page.innerHTML = `
-    <div class="settings">
-      <section class="card">
-        <header class="card-head"><h3 class="card-title">Yönetici hesabı</h3></header>
-        <dl class="facts">
-          <div><dt>Kullanıcı adı</dt><dd>${esc(State.user.username)}</dd></div>
-          <div><dt>E-posta</dt><dd>${esc(State.user.email)}</dd></div>
-          <div><dt>Yetki</dt><dd>Tüm şirketleri görüntüleme, şifre sıfırlama, hesap durdurma</dd></div>
-        </dl>
-      </section>
-      <section class="card">
-        <header class="card-head"><h3 class="card-title">Şifre değiştir</h3></header>
-        <form class="form" id="apw-form" novalidate>
-          ${passwordField('current', 'Mevcut şifre', 'current-password')}
-          ${passwordField('next', 'Yeni şifre', 'new-password')}
-          <div class="form-error-slot"></div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Şifreyi güncelle</button></div>
-        </form>
-      </section>
-    </div>`;
-  bindReveal(page);
+async function viewAdminRecords(page) {
+  let records = [];
+  let companies = [];
+  const params = new URLSearchParams((location.hash.split('?')[1]) || '');
 
-  const form = $('#apw-form', page);
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    clearFieldErrors(form);
-    withBusy(form.querySelector('[type=submit]'), async () => {
-      try {
-        const res = await api('auth.php?action=password', { method: 'POST', body: formData(form) });
-        form.reset();
-        showToast(res.message);
-      } catch (err) {
-        showFieldError(form, err.field, err.message);
-      }
+  page.innerHTML = `
+    <section class="tiles" id="rec-tiles"></section>
+    <section class="toolbar">
+      <div class="search">
+        ${Icon.search}
+        <input type="search" class="search-input" id="rec-search" placeholder="ID, ürün adı, kod, raf veya şirket ara" aria-label="Kayıtlarda ara" value="${esc(params.get('ara') || '')}">
+        <kbd class="kbd">/</kbd>
+      </div>
+      <select class="input input-sm" id="rec-company" aria-label="Şirket"><option value="all">Tüm şirketler</option></select>
+      <select class="input input-sm" id="rec-cat" aria-label="Kategori">
+        <option value="all">Tüm kategoriler</option>
+        ${CATEGORIES.map(c => `<option>${esc(c)}</option>`).join('')}
+      </select>
+      <span class="toolbar-spacer"></span>
+      <span class="cell-muted" id="rec-count"></span>
+      <button type="button" class="btn btn-primary btn-sm" id="rec-new">${Icon.plus}Yeni kayıt</button>
+    </section>
+    <section class="card card-flush">
+      <div class="table-wrap"><table class="table">
+        <thead><tr>
+          <th>ID</th><th>Şirket</th><th>Kod</th><th>Ürün</th><th>Kategori · Raf</th>
+          <th class="num-col">Miktar</th><th class="num-col">Birim fiyat</th><th class="num-col">KDV</th><th>Eklenme</th>
+          <th class="actions-col"><span class="sr-only">İşlemler</span></th>
+        </tr></thead>
+        <tbody id="rec-body"><tr><td colspan="10">${loadingState()}</td></tr></tbody>
+      </table></div>
+    </section>`;
+
+  const tbody = $('#rec-body', page);
+  const search = $('#rec-search', page);
+  const companySel = $('#rec-company', page);
+  const catSel = $('#rec-cat', page);
+
+  function renderTiles() {
+    const value = records.reduce((s, p) => s + grossOf(p) * p.quantity, 0);
+    const today = new Date().toDateString();
+    $('#rec-tiles', page).innerHTML =
+      statTile('Toplam kayıt', formatNum(records.length)) +
+      statTile('Şirket', formatNum(companies.length)) +
+      statTile('Bugün eklenen', formatNum(records.filter(p => new Date(p.createdAt.replace(' ', 'T')).toDateString() === today).length)) +
+      statTile('Toplam değer', formatTL(value), { sub: 'KDV dahil' });
+  }
+
+  function render() {
+    const term = normalizeTR(search.value);
+    const cid = companySel.value;
+    const cat = catSel.value;
+    const rows = records.filter(p =>
+      (cid === 'all' || p.companyId === +cid) &&
+      (cat === 'all' || p.category === cat) &&
+      (!term || matchesId(term, p.id) ||
+        (!term.startsWith('#') && [p.code, p.name, p.location, p.companyName, p.companyCode].some(v => normalizeTR(v).includes(term)))));
+    $('#rec-count', page).textContent = `${rows.length} / ${records.length} kayıt`;
+
+    if (!records.length) {
+      tbody.innerHTML = `<tr><td colspan="10">${emptyState('box', 'Henüz kayıt yok',
+        companies.length ? 'İlk kaydı “Yeni kayıt” ile ekleyin.' : 'Kayıt eklemek için önce en az bir kullanıcının şirket kurması gerekir.')}</td></tr>`;
+      return;
+    }
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="10">${emptyState('search', 'Sonuç yok', 'Aramanıza ya da filtrenize uyan kayıt bulunamadı.')}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(p => `
+      <tr data-id="${p.id}">
+        <td>${idTag(p.id)}</td>
+        <td class="nowrap"><a class="link" href="#/admin/sirket/${p.companyId}">${esc(p.companyName)}</a><br><span class="mono cell-muted">${esc(p.companyCode)}</span></td>
+        <td class="nowrap"><span class="code-tag mono">${esc(p.code)}</span></td>
+        <td class="cell-name"><strong>${esc(p.name)}</strong></td>
+        <td class="cell-muted">${esc(p.category)}<br><span class="mono">${esc(p.location)}</span></td>
+        <td class="num num-col strong">${formatNum(p.quantity)} <span class="cell-muted">${esc(p.unit)}</span></td>
+        <td class="num num-col">${formatTL(p.unitPrice)}</td>
+        <td class="num num-col cell-muted">%${p.taxRate}</td>
+        <td class="cell-muted nowrap">${formatDate(p.createdAt)}</td>
+        <td class="actions-col">
+          <div class="row-actions">
+            <button type="button" class="icon-btn" data-act="edit" title="Düzenle" aria-label="#${p.id} düzenle">${Icon.edit}</button>
+            <button type="button" class="icon-btn icon-btn-danger" data-act="delete" title="Sil" aria-label="#${p.id} sil">${Icon.trash}</button>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  function openNew(trigger) {
+    if (!companies.length) {
+      showToast('Önce en az bir şirket kurulmalı.', { type: 'error' });
+      return;
+    }
+    openProductSheet({
+      trigger,
+      admin: { companies, companyId: companySel.value === 'all' ? null : +companySel.value },
+      onSaved: p => { records.unshift(p); renderTiles(); render(); flash(p.id); }
     });
+  }
+
+  /** Eklenen / güncellenen satırı kısa süre vurgula */
+  function flash(id) {
+    const tr = $(`tr[data-id="${id}"]`, tbody);
+    if (!tr) return;
+    tr.classList.add('row-flash');
+    setTimeout(() => tr.classList.remove('row-flash'), 1600);
+  }
+
+  async function remove(p, trigger) {
+    const ok = await confirmSheet({
+      title: `#${p.id} ${p.code} silinsin mi?`,
+      message: `“${p.name}” kaydı ${p.companyName} şirketinin stoğundan kalıcı olarak silinir ve kullanıcının panelinden de kalkar. Hareket defterine “Yönetici sildi” notuyla yazılır.`,
+      confirmLabel: 'Kaydı sil',
+      danger: true,
+      trigger
+    });
+    if (!ok) return;
+    try {
+      await api('admin.php?action=product_delete', { method: 'POST', body: { id: p.id } });
+      records = records.filter(r => r.id !== p.id);
+      renderTiles();
+      render();
+      showToast(`#${p.id} ${p.code} silindi.`, { type: 'info' });
+    } catch (err) {
+      showToast(err.message, { type: 'error' });
+    }
+  }
+
+  tbody.addEventListener('click', e => {
+    const copy = e.target.closest('[data-copy-id]');
+    if (copy) return copyId(copy.dataset.copyId);
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const p = records.find(r => r.id === +btn.closest('tr').dataset.id);
+    if (!p) return;
+    if (btn.dataset.act === 'edit') {
+      openProductSheet({
+        product: p,
+        trigger: btn,
+        admin: { companies },
+        onSaved: updated => { Object.assign(p, updated); renderTiles(); render(); flash(p.id); }
+      });
+    }
+    if (btn.dataset.act === 'delete') remove(p, btn);
   });
+  search.addEventListener('input', render);
+  companySel.addEventListener('change', render);
+  catSel.addEventListener('change', render);
+  $('#rec-new', page).addEventListener('click', e => openNew(e.currentTarget));
+
+  // "/" tuşu aramaya odaklar
+  function onKey(e) {
+    if (!page.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !$('.sheet-layer')) {
+      e.preventDefault();
+      search.focus();
+    }
+  }
+  document.addEventListener('keydown', onKey);
+
+  async function load() {
+    try {
+      const res = await api('admin.php?action=products');
+      records = res.products;
+      companies = res.companies;
+      companySel.insertAdjacentHTML('beforeend',
+        companies.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
+      if (params.get('sirket')) companySel.value = params.get('sirket');
+      if (companySel.value === '') companySel.value = 'all';
+      renderTiles();
+      render();
+      Motion.stagger($$('.tile', page), { step: 35 });
+      if (params.get('yeni')) {
+        history.replaceState(null, '', '#/admin/kayitlar');
+        openNew($('#rec-new', page));
+      }
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="10">${errorState(err, load)}</td></tr>`;
+    }
+  }
+  load();
 }

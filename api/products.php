@@ -16,42 +16,6 @@ $user = require_user();
 $company = require_company($user);
 $companyId = (int) $company['id'];
 
-/** Formdan gelen ürün alanlarını doğrula */
-function product_fields(): array
-{
-    $f = [
-        'code' => mb_strtoupper(str_in('code', 32)),
-        'name' => str_in('name', 160),
-        'category' => str_in('category', 60),
-        'location' => mb_strtoupper(str_in('location', 40)),
-        'unit' => str_in('unit', 16),
-        'unit_price' => round(float_in('unitPrice'), 2),
-        'tax_rate' => float_in('taxRate', 20),
-    ];
-    if (!preg_match('/^[A-Z0-9ÇĞİÖŞÜ._\-\/]{2,32}$/u', $f['code'])) {
-        fail('Ürün kodu 2-32 karakter olmalı (harf, rakam, - . _ /).', 422, ['field' => 'code']);
-    }
-    if (mb_strlen($f['name']) < 2) {
-        fail('Ürün adı gerekli.', 422, ['field' => 'name']);
-    }
-    if (!in_array($f['category'], CATEGORIES, true)) {
-        fail('Geçersiz kategori.', 422, ['field' => 'category']);
-    }
-    if ($f['location'] === '') {
-        fail('Raf / konum gerekli.', 422, ['field' => 'location']);
-    }
-    if (!in_array($f['unit'], UNITS, true)) {
-        fail('Geçersiz birim.', 422, ['field' => 'unit']);
-    }
-    if ($f['unit_price'] < 0 || $f['unit_price'] > 9999999999) {
-        fail('Fiyat geçersiz.', 422, ['field' => 'unitPrice']);
-    }
-    if (!in_array((int) $f['tax_rate'], TAX_RATES, true)) {
-        fail('KDV oranı 0, 1, 10 veya 20 olmalı.', 422, ['field' => 'taxRate']);
-    }
-    return $f;
-}
-
 function find_product(int $companyId, int $id, bool $lock = false): array
 {
     $p = db_one(

@@ -100,9 +100,14 @@ function errorState(err, retry) {
 /* ==========================================================================
    Ürün ekleme / düzenleme sheet'i
    ========================================================================== */
-function openProductSheet({ product = null, trigger, onSaved }) {
+/**
+ * admin: { companies: [{id,name,code}], companyId? } verilirse yönetici modu:
+ * şirket seçimi eklenir, miktar düzenlemede de açılır, istek admin.php'ye gider.
+ */
+function openProductSheet({ product = null, trigger, onSaved, admin = null }) {
   const p = product || { code: '', name: '', category: CATEGORIES[0], location: '', quantity: 10, unit: 'Adet', unitPrice: 100, taxRate: 20 };
   const editing = !!product;
+  const showQty = !editing || !!admin;
 
   openSheet({
     title: editing ? 'Ürünü düzenle' : 'Yeni ürün',
@@ -110,6 +115,16 @@ function openProductSheet({ product = null, trigger, onSaved }) {
     body: `
       <form class="form" id="product-form" novalidate>
         <div class="form-grid">
+          ${admin ? `
+          <div class="field span-2">
+            <label class="field-label" for="p-company">Şirket <span class="req" aria-hidden="true">*</span></label>
+            ${editing
+              ? `<input class="input" id="p-company" value="${esc(product.companyName)}" disabled>`
+              : `<select class="input" id="p-company" name="companyId" required>
+                  <option value="">Şirket seçin</option>
+                  ${admin.companies.map(c => `<option value="${c.id}" ${c.id === admin.companyId ? 'selected' : ''}>${esc(c.name)} · ${esc(c.code)}</option>`).join('')}
+                </select>`}
+          </div>` : ''}
           <div class="field">
             <label class="field-label" for="p-code">Ürün kodu</label>
             <input class="input mono" id="p-code" name="code" value="${esc(p.code)}" placeholder="KBL-102" maxlength="32" required>
@@ -134,16 +149,16 @@ function openProductSheet({ product = null, trigger, onSaved }) {
               ${UNITS.map(u => `<option ${u === p.unit ? 'selected' : ''}>${u}</option>`).join('')}
             </select>
           </div>
-          ${editing ? '' : `
+          ${showQty ? `
           <div class="field">
-            <label class="field-label" for="p-qty">Başlangıç stoğu</label>
-            <input class="input mono" id="p-qty" name="quantity" type="number" min="0" step="1" value="${p.quantity}" inputmode="numeric">
-          </div>`}
+            <label class="field-label" for="p-qty">${editing ? 'Stok miktarı' : 'Başlangıç stoğu'}</label>
+            <input class="input mono" id="p-qty" name="quantity" type="number" min="0" step="1" value="${p.quantity}" inputmode="numeric" required>
+          </div>` : ''}
           <div class="field">
             <label class="field-label" for="p-price">Vergisiz fiyat (₺)</label>
             <input class="input mono" id="p-price" name="unitPrice" type="number" min="0" step="0.01" value="${p.unitPrice}" inputmode="decimal">
           </div>
-          <div class="field ${editing ? '' : 'span-2'}">
+          <div class="field ${showQty ? 'span-2' : ''}">
             <span class="field-label">KDV oranı</span>
             <div class="seg" id="p-tax">
               ${[20, 10, 1, 0].map(r => `<button type="button" class="seg-btn ${r === Number(p.taxRate) ? 'active' : ''}" data-seg="${r}">%${r}</button>`).join('')}
@@ -177,6 +192,7 @@ function openProductSheet({ product = null, trigger, onSaved }) {
         e.preventDefault();
         clearFieldErrors(form);
         const d = formData(form);
+        if (admin && !editing && !d.companyId) return showFieldError(form, 'companyId', 'Şirket seçin.');
         if (!d.code) return showFieldError(form, 'code', 'Ürün kodu gerekli.');
         if (!d.location) return showFieldError(form, 'location', 'Raf / konum gerekli.');
         if (!d.name) return showFieldError(form, 'name', 'Ürün adı gerekli.');
@@ -184,11 +200,20 @@ function openProductSheet({ product = null, trigger, onSaved }) {
           code: d.code, name: d.name, category: d.category, location: d.location, unit: d.unit,
           unitPrice: parseFloat(d.unitPrice) || 0, taxRate
         };
-        if (editing) body.id = product.id; else body.quantity = parseInt(d.quantity, 10) || 0;
+        if (editing) body.id = product.id;
+        if (showQty) {
+          const q = Number(d.quantity);
+          if (d.quantity === '' || !Number.isInteger(q) || q < 0) return showFieldError(form, 'quantity', 'Stok miktarı 0 veya pozitif tam sayı olmalı.');
+          body.quantity = q;
+        }
+        if (admin && !editing) body.companyId = Number(d.companyId);
+        const endpoint = admin
+          ? 'admin.php?action=product_' + (editing ? 'update' : 'create')
+          : 'products.php?action=' + (editing ? 'update' : 'create');
 
         withBusy(form.querySelector('[type=submit]'), async () => {
           try {
-            const res = await api('products.php?action=' + (editing ? 'update' : 'create'), { method: 'POST', body });
+            const res = await api(endpoint, { method: 'POST', body });
             close();
             showToast(editing ? `${res.product.code} güncellendi.` : `${res.product.code} stoğa eklendi.`);
             onSaved && onSaved(res.product);
@@ -382,7 +407,7 @@ async function viewStock(page) {
     <section class="toolbar">
       <div class="search">
         ${Icon.search}
-        <input type="search" class="search-input" id="stock-search" placeholder="Ürün adı, kod veya raf ara" aria-label="Stokta ara">
+        <input type="search" class="search-input" id="stock-search" placeholder="ID, ürün adı, kod veya raf ara" aria-label="Stokta ara">
         <kbd class="kbd">/</kbd>
       </div>
       <select class="input input-sm" id="stock-cat" aria-label="Kategori">
@@ -404,10 +429,55 @@ async function viewStock(page) {
         <span class="switch-track"><span class="switch-thumb"></span></span>
         <span>Yalnızca kritik</span>
       </label>
+      <button type="button" class="btn btn-ghost btn-sm" id="stock-adv-btn" aria-expanded="false" aria-controls="stock-adv">${Icon.filter}Filtreler<span class="filter-count" id="stock-adv-count" hidden></span></button>
       <span class="toolbar-spacer"></span>
       <button type="button" class="btn btn-ghost btn-sm" id="stock-csv">CSV indir</button>
       <button type="button" class="btn btn-primary btn-sm" id="stock-new">${Icon.plus}Yeni ürün</button>
     </section>
+
+    <section class="card filter-panel" id="stock-adv" hidden>
+      <div class="filter-grid">
+        <div class="field">
+          <label class="field-label" for="f-loc">Raf / konum</label>
+          <select class="input input-sm" id="f-loc"><option value="all">Tüm raflar</option></select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="f-unit">Birim</label>
+          <select class="input input-sm" id="f-unit"><option value="all">Tüm birimler</option></select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="f-status">Stok durumu</label>
+          <select class="input input-sm" id="f-status">
+            <option value="all">Hepsi</option>
+            <option value="out">Tükenen (0)</option>
+            <option value="crit">Kritik</option>
+            <option value="ok">Yeterli</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="field-label">Miktar aralığı</span>
+          <div class="range-pair">
+            <input class="input input-sm mono" id="f-qmin" type="number" min="0" step="1" placeholder="En az" inputmode="numeric" aria-label="En az miktar">
+            <span class="cell-muted">–</span>
+            <input class="input input-sm mono" id="f-qmax" type="number" min="0" step="1" placeholder="En çok" inputmode="numeric" aria-label="En çok miktar">
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Birim fiyat (₺)</span>
+          <div class="range-pair">
+            <input class="input input-sm mono" id="f-pmin" type="number" min="0" step="0.01" placeholder="En az" inputmode="decimal" aria-label="En az fiyat">
+            <span class="cell-muted">–</span>
+            <input class="input input-sm mono" id="f-pmax" type="number" min="0" step="0.01" placeholder="En çok" inputmode="decimal" aria-label="En çok fiyat">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="f-vat">KDV oranı</label>
+          <select class="input input-sm" id="f-vat"><option value="all">Tüm oranlar</option></select>
+        </div>
+      </div>
+    </section>
+
+    <div class="filter-chips" id="stock-chips" hidden></div>
 
     <section class="tiles tiles-compact">
       ${statTile('Kalem', '0', { id: 'st-count' })}
@@ -421,6 +491,7 @@ async function viewStock(page) {
         <table class="table" id="stock-table">
           <thead>
             <tr>
+              <th class="sortable" data-sort="id">ID</th>
               <th class="sortable" data-sort="code">Kod</th>
               <th class="sortable" data-sort="name">Ürün</th>
               <th>Kategori · Raf</th>
@@ -431,7 +502,7 @@ async function viewStock(page) {
               <th class="actions-col"><span class="sr-only">İşlemler</span></th>
             </tr>
           </thead>
-          <tbody id="stock-body"><tr><td colspan="8">${loadingState()}</td></tr></tbody>
+          <tbody id="stock-body"><tr><td colspan="9">${loadingState()}</td></tr></tbody>
         </table>
       </div>
       <p class="table-foot" id="stock-info"></p>
@@ -442,8 +513,14 @@ async function viewStock(page) {
   const sort = $('#stock-sort', page);
   const critOnly = $('#stock-critical', page);
   const tbody = $('#stock-body', page);
+  const adv = {
+    loc: $('#f-loc', page), unit: $('#f-unit', page), status: $('#f-status', page), vat: $('#f-vat', page),
+    qmin: $('#f-qmin', page), qmax: $('#f-qmax', page), pmin: $('#f-pmin', page), pmax: $('#f-pmax', page)
+  };
+  const FILTER_KEY = 'akbaba-stock-filters';
 
   const sortGetters = {
+    id: p => p.id,
     code: p => p.code,
     name: p => p.name,
     price: p => p.unitPrice,
@@ -461,13 +538,100 @@ async function viewStock(page) {
     });
   }
 
-  /** Tek giriş noktası: arama + kategori + kritik + sıralama → tablo */
+  /** Seçenek listelerini mevcut ürünlerden doldurur (seçili değer korunur) */
+  function fillOptions(sel, values, label) {
+    const cur = sel.value;
+    const uniq = [...new Set(values.filter(v => v !== '' && v != null).map(String))]
+      .sort((a, b) => a.localeCompare(b, 'tr-TR', { numeric: true }));
+    sel.innerHTML = `<option value="all">${label}</option>` + uniq.map(v => `<option value="${esc(v)}">${esc(sel === adv.vat ? '%' + v : v)}</option>`).join('');
+    sel.value = uniq.includes(cur) ? cur : 'all';
+  }
+
+  const num = el => el.value === '' ? null : Number(el.value);
+
+  /** Aktif filtreleri tek listede toplar: çip + sayaç + kaydetme için */
+  function activeFilters() {
+    const list = [];
+    if (search.value.trim()) list.push(['search', `“${search.value.trim()}”`]);
+    if (cat.value !== 'all') list.push(['cat', cat.value]);
+    if (critOnly.checked) list.push(['crit', 'Yalnızca kritik']);
+    if (adv.loc.value !== 'all') list.push(['loc', 'Raf: ' + adv.loc.value]);
+    if (adv.unit.value !== 'all') list.push(['unit', 'Birim: ' + adv.unit.value]);
+    if (adv.status.value !== 'all') list.push(['status', adv.status.options[adv.status.selectedIndex].text]);
+    if (adv.vat.value !== 'all') list.push(['vat', 'KDV %' + adv.vat.value]);
+    if (num(adv.qmin) !== null || num(adv.qmax) !== null) list.push(['qty', `Miktar ${adv.qmin.value || '0'}–${adv.qmax.value || '∞'}`]);
+    if (num(adv.pmin) !== null || num(adv.pmax) !== null) list.push(['price', `Fiyat ₺${adv.pmin.value || '0'}–${adv.pmax.value || '∞'}`]);
+    return list;
+  }
+
+  function clearFilter(key) {
+    const map = {
+      search: () => { search.value = ''; }, cat: () => { cat.value = 'all'; }, crit: () => { critOnly.checked = false; },
+      loc: () => { adv.loc.value = 'all'; }, unit: () => { adv.unit.value = 'all'; }, status: () => { adv.status.value = 'all'; },
+      vat: () => { adv.vat.value = 'all'; },
+      qty: () => { adv.qmin.value = ''; adv.qmax.value = ''; }, price: () => { adv.pmin.value = ''; adv.pmax.value = ''; }
+    };
+    if (key === 'all') Object.values(map).forEach(f => f()); else if (map[key]) map[key]();
+    applyFilters();
+  }
+
+  function saveFilters() {
+    try {
+      const data = { search: search.value, cat: cat.value, sort: sort.value, crit: critOnly.checked };
+      Object.entries(adv).forEach(([k, el]) => { data[k] = el.value; });
+      sessionStorage.setItem(FILTER_KEY, JSON.stringify(data));
+    } catch (_) { /* gizli sekme vb. */ }
+  }
+
+  function restoreFilters() {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
+      if (!d) return;
+      search.value = d.search || '';
+      if ([...cat.options].some(o => o.value === d.cat)) cat.value = d.cat;
+      if ([...sort.options].some(o => o.value === d.sort)) sort.value = d.sort;
+      critOnly.checked = !!d.crit;
+      ['qmin', 'qmax', 'pmin', 'pmax', 'status'].forEach(k => { if (d[k] != null) adv[k].value = d[k]; });
+      ['loc', 'unit', 'vat'].forEach(k => { if (d[k]) adv[k].dataset.restore = d[k]; });
+    } catch (_) { /* bozuk kayıt yok sayılır */ }
+  }
+
+  /** Tek giriş noktası: arama + kategori + kritik + gelişmiş filtreler + sıralama → tablo */
   function applyFilters() {
     const term = normalizeTR(search.value);
-    let rows = inventory.filter(p =>
-      !term || [p.name, p.code, p.location, p.category].some(v => normalizeTR(v).includes(term)));
+    // Birden çok kelime: her kelime ad/kod/raf/kategori/birimden birinde geçmeli ("kablo 3x" gibi).
+    // "#12" yalnızca ID'si 12 olan ürünü bulur; "12" hem ID'ye hem diğer alanlara bakar.
+    const words = term.split(/\s+/).filter(Boolean);
+    let rows = inventory.filter(p => {
+      if (!words.length) return true;
+      const hay = [p.name, p.code, p.location, p.category, p.unit].map(normalizeTR).join(' ');
+      return words.every(w => matchesId(w, p.id) || (!w.startsWith('#') && hay.includes(w)));
+    });
     if (cat.value !== 'all') rows = rows.filter(p => p.category === cat.value);
     if (critOnly.checked) rows = rows.filter(p => p.quantity < criticalLimit);
+    if (adv.loc.value !== 'all') rows = rows.filter(p => String(p.location) === adv.loc.value);
+    if (adv.unit.value !== 'all') rows = rows.filter(p => String(p.unit) === adv.unit.value);
+    if (adv.vat.value !== 'all') rows = rows.filter(p => String(p.taxRate) === adv.vat.value);
+    if (adv.status.value === 'out') rows = rows.filter(p => p.quantity <= 0);
+    if (adv.status.value === 'crit') rows = rows.filter(p => p.quantity > 0 && p.quantity < criticalLimit);
+    if (adv.status.value === 'ok') rows = rows.filter(p => p.quantity >= criticalLimit);
+    const qmin = num(adv.qmin), qmax = num(adv.qmax), pmin = num(adv.pmin), pmax = num(adv.pmax);
+    if (qmin !== null) rows = rows.filter(p => p.quantity >= qmin);
+    if (qmax !== null) rows = rows.filter(p => p.quantity <= qmax);
+    if (pmin !== null) rows = rows.filter(p => p.unitPrice >= pmin);
+    if (pmax !== null) rows = rows.filter(p => p.unitPrice <= pmax);
+
+    const active = activeFilters();
+    const advCount = active.filter(([k]) => !['search', 'cat', 'crit'].includes(k)).length;
+    const cnt = $('#stock-adv-count', page);
+    cnt.hidden = !advCount;
+    cnt.textContent = advCount;
+    const chips = $('#stock-chips', page);
+    chips.hidden = !active.length;
+    chips.innerHTML = active.map(([k, label]) =>
+      `<button type="button" class="chip" data-clear="${k}" aria-label="${esc(label)} filtresini kaldır">${esc(label)}${Icon.close}</button>`).join('') +
+      (active.length > 1 ? '<button type="button" class="chip chip-clear" data-clear="all">Tümünü temizle</button>' : '');
+    saveFilters();
     if (sort.value !== 'default') {
       const [k, d] = sort.value.split('-');
       rows = sortItems(rows, k, d);
@@ -476,7 +640,7 @@ async function viewStock(page) {
       th.classList.remove('sort-asc', 'sort-desc');
       if (sort.value.startsWith(th.dataset.sort + '-')) th.classList.add(sort.value.endsWith('desc') ? 'sort-desc' : 'sort-asc');
     });
-    const filtered = term || cat.value !== 'all' || critOnly.checked;
+    const filtered = active.length > 0;
     $('#stock-info', page).textContent = filtered ? `${rows.length} / ${inventory.length} ürün gösteriliyor` : '';
     render(rows);
   }
@@ -493,20 +657,21 @@ async function viewStock(page) {
   function render(rows) {
     renderStats();
     if (!inventory.length) {
-      tbody.innerHTML = `<tr><td colspan="8">${emptyState('box', 'Stokta ürün yok', 'İlk ürününüzü ekleyerek başlayın. Kod, raf ve fiyat bilgisi yeterli.',
+      tbody.innerHTML = `<tr><td colspan="9">${emptyState('box', 'Stokta ürün yok', 'İlk ürününüzü ekleyerek başlayın. Kod, raf ve fiyat bilgisi yeterli.',
         '<button type="button" class="btn btn-primary" data-empty-new>' + Icon.plus + 'Yeni ürün</button>')}</td></tr>`;
       const b = $('[data-empty-new]', tbody);
       if (b) b.addEventListener('click', e => openNew(e.currentTarget));
       return;
     }
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="8">${emptyState('search', 'Sonuç yok', 'Aramanıza ya da filtrenize uyan ürün bulunamadı.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9">${emptyState('search', 'Sonuç yok', 'Aramanıza ya da filtrenize uyan ürün bulunamadı.')}</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map(p => {
       const critical = p.quantity < criticalLimit;
       return `
         <tr class="${critical ? 'row-critical' : ''}" data-id="${p.id}">
+          <td>${idTag(p.id)}</td>
           <td><span class="code-tag mono">${esc(p.code)}</span></td>
           <td class="cell-name"><span class="crit-dot" title="${critical ? 'Kritik stok' : ''}"></span><strong>${esc(p.name)}</strong></td>
           <td class="cell-muted">${esc(p.category)}<br><span class="mono">${esc(p.location)}</span></td>
@@ -540,7 +705,8 @@ async function viewStock(page) {
     if (!product) return;
     const stepBtn = e.target.closest('[data-step]');
     const actBtn = e.target.closest('[data-act]');
-    if (stepBtn) step(product, +stepBtn.dataset.step);
+    if (e.target.closest('[data-copy-id]')) copyId(product.id);
+    else if (stepBtn) step(product, +stepBtn.dataset.step);
     else if (actBtn && actBtn.dataset.act === 'edit') {
       openProductSheet({ product, trigger: actBtn, onSaved: updated => { Object.assign(product, updated); applyFilters(); } });
     } else if (actBtn && actBtn.dataset.act === 'move') {
@@ -622,10 +788,10 @@ async function viewStock(page) {
 
   /** Excel'de Türkçe karakterler düzgün açılsın diye BOM + noktalı virgül */
   function exportCSV() {
-    const head = ['Kod', 'Ürün', 'Kategori', 'Raf', 'Miktar', 'Birim', 'Vergisiz Fiyat', 'KDV %', 'Vergili Toplam'];
+    const head = ['ID', 'Kod', 'Ürün', 'Kategori', 'Raf', 'Miktar', 'Birim', 'Vergisiz Fiyat', 'KDV %', 'Vergili Toplam'];
     const cell = v => `"${String(v).replace(/"/g, '""')}"`;
     const lines = inventory.map(p => [
-      p.code, p.name, p.category, p.location, p.quantity, p.unit,
+      '#' + p.id, p.code, p.name, p.category, p.location, p.quantity, p.unit,
       p.unitPrice.toFixed(2).replace('.', ','), p.taxRate, (grossOf(p) * p.quantity).toFixed(2).replace('.', ',')
     ].map(cell).join(';'));
     const blob = new Blob(['﻿' + [head.map(cell).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -638,7 +804,25 @@ async function viewStock(page) {
 
   search.addEventListener('input', applyFilters);
   search.addEventListener('keydown', e => { if (e.key === 'Escape') { search.value = ''; applyFilters(); } });
-  [cat, sort, critOnly].forEach(el => el.addEventListener('change', applyFilters));
+  [cat, sort, critOnly, adv.loc, adv.unit, adv.status, adv.vat].forEach(el => el.addEventListener('change', applyFilters));
+  [adv.qmin, adv.qmax, adv.pmin, adv.pmax].forEach(el => el.addEventListener('input', applyFilters));
+  $('#stock-chips', page).addEventListener('click', e => {
+    const b = e.target.closest('[data-clear]');
+    if (b) clearFilter(b.dataset.clear);
+  });
+  $('#stock-adv-btn', page).addEventListener('click', e => {
+    const panel = $('#stock-adv', page);
+    panel.hidden = !panel.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+    e.currentTarget.classList.toggle('active', !panel.hidden);
+    if (!panel.hidden) adv.loc.focus();
+  });
+  restoreFilters();
+  if (Object.values(adv).some(el => el.dataset.restore || (el.value && el.value !== 'all'))) {
+    $('#stock-adv', page).hidden = false;
+    $('#stock-adv-btn', page).setAttribute('aria-expanded', 'true');
+    $('#stock-adv-btn', page).classList.add('active');
+  }
   $('#stock-new', page).addEventListener('click', e => openNew(e.currentTarget));
   $('#stock-csv', page).addEventListener('click', () => {
     if (!inventory.length) return showToast('Dışa aktarılacak ürün yok.', { type: 'info' });
@@ -684,9 +868,17 @@ async function viewStock(page) {
       inventory = res.products;
       criticalLimit = res.criticalLimit;
       $('#stock-critical', page).nextElementSibling.nextElementSibling.textContent = `Yalnızca kritik (< ${criticalLimit})`;
+      fillOptions(adv.loc, inventory.map(p => p.location), 'Tüm raflar');
+      fillOptions(adv.unit, inventory.map(p => p.unit), 'Tüm birimler');
+      fillOptions(adv.vat, inventory.map(p => p.taxRate), 'Tüm oranlar');
+      ['loc', 'unit', 'vat'].forEach(k => {
+        const r = adv[k].dataset.restore;
+        if (r && [...adv[k].options].some(o => o.value === r)) adv[k].value = r;
+        delete adv[k].dataset.restore;
+      });
       applyFilters();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="8">${errorState(err, load)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9">${errorState(err, load)}</td></tr>`;
     }
   }
   load();
@@ -712,6 +904,18 @@ async function viewMovements(page) {
         ${Icon.search}
         <input type="search" class="search-input" id="mv-search" placeholder="Ürün, kod veya not ara" aria-label="Hareketlerde ara">
       </div>
+      <select class="input input-sm" id="mv-range" aria-label="Tarih aralığı">
+        <option value="all">Tüm zamanlar</option>
+        <option value="today">Bugün</option>
+        <option value="7">Son 7 gün</option>
+        <option value="30">Son 30 gün</option>
+        <option value="custom">Tarih seç…</option>
+      </select>
+      <span class="range-pair" id="mv-custom" hidden>
+        <input class="input input-sm" type="date" id="mv-from" aria-label="Başlangıç tarihi">
+        <span class="cell-muted">–</span>
+        <input class="input input-sm" type="date" id="mv-to" aria-label="Bitiş tarihi">
+      </span>
     </section>
 
     <section class="tiles tiles-compact" id="mv-tiles"></section>
@@ -730,11 +934,36 @@ async function viewMovements(page) {
   const tbody = $('#mv-body', page);
   const search = $('#mv-search', page);
 
+  const range = $('#mv-range', page);
+  const from = $('#mv-from', page);
+  const to = $('#mv-to', page);
+
+  /** Seçilen aralığı [başlangıç, bitiş) zaman damgasına çevirir */
+  function dateBounds() {
+    const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+    const now = Date.now();
+    if (range.value === 'today') return [startOfDay(now), Infinity];
+    if (range.value === '7' || range.value === '30') return [startOfDay(now - (Number(range.value) - 1) * 864e5), Infinity];
+    if (range.value === 'custom') {
+      const a = from.value ? new Date(from.value + 'T00:00:00').getTime() : -Infinity;
+      const b = to.value ? new Date(to.value + 'T00:00:00').getTime() + 864e5 : Infinity;
+      return [a, b];
+    }
+    return [-Infinity, Infinity];
+  }
+  const timeOf = v => new Date(String(v).replace(' ', 'T')).getTime();
+
   function render() {
     const term = normalizeTR(search.value);
-    const rows = all.filter(m =>
-      (type === 'all' || m.type === type) &&
-      (!term || [m.name, m.code, m.note].some(v => normalizeTR(v).includes(term))));
+    const words = term.split(/\s+/).filter(Boolean);
+    const [lo, hi] = dateBounds();
+    const rows = all.filter(m => {
+      if (type !== 'all' && m.type !== type) return false;
+      const t = timeOf(m.createdAt);
+      if (t < lo || t >= hi) return false;
+      const hay = [m.name, m.code, m.note].map(normalizeTR).join(' ');
+      return words.every(w => hay.includes(w));
+    });
 
     const sum = t => rows.filter(m => t.includes(m.type)).reduce((s, m) => s + m.quantity, 0);
     $('#mv-tiles', page).innerHTML =
@@ -762,6 +991,9 @@ async function viewMovements(page) {
 
   segmented($('#mv-type', page), v => { type = v; render(); });
   search.addEventListener('input', render);
+  search.addEventListener('keydown', e => { if (e.key === 'Escape') { search.value = ''; render(); } });
+  range.addEventListener('change', () => { $('#mv-custom', page).hidden = range.value !== 'custom'; render(); });
+  [from, to].forEach(el => el.addEventListener('change', render));
 
   async function load() {
     try {
@@ -819,6 +1051,26 @@ async function viewShipments(page) {
           <button type="button" class="seg-btn" data-seg="all">Tümü</button>
         </div>
       </header>
+      <div class="toolbar toolbar-pad">
+        <div class="search">
+          ${Icon.search}
+          <input type="search" class="search-input" id="s-search" placeholder="Takip no, firma veya not ara" aria-label="Kargolarda ara">
+        </div>
+        <select class="input input-sm" id="s-fcarrier" aria-label="Kargo firması">
+          <option value="all">Tüm firmalar</option>
+          ${CARRIERS.map(c => `<option>${esc(c)}</option>`).join('')}
+        </select>
+        <select class="input input-sm" id="s-fdir" aria-label="Yön">
+          <option value="all">Gelen + giden</option>
+          <option value="giden">Giden</option>
+          <option value="gelen">Gelen</option>
+        </select>
+        <select class="input input-sm" id="s-fstatus" aria-label="Durum">
+          <option value="all">Tüm durumlar</option>
+          ${Object.entries(SHIP_STATUS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}
+        </select>
+        <span class="table-foot" id="s-info"></span>
+      </div>
       <ul class="ship-list" id="ship-list">${loadingState()}</ul>
     </section>`;
 
@@ -829,8 +1081,21 @@ async function viewShipments(page) {
   segmented($('#s-dir', page), v => { direction = v; });
   segmented($('#s-filter', page), v => { filter = v; render(); });
 
+  const sSearch = $('#s-search', page);
+  const fCarrier = $('#s-fcarrier', page);
+  const fDir = $('#s-fdir', page);
+  const fStatus = $('#s-fstatus', page);
+
   function render() {
-    const rows = list.filter(s => filter === 'all' || (filter === 'teslim' ? s.status === 'teslim' : s.status !== 'teslim'));
+    const words = normalizeTR(sSearch.value).split(/\s+/).filter(Boolean);
+    const rows = list.filter(s =>
+      (filter === 'all' || (filter === 'teslim' ? s.status === 'teslim' : s.status !== 'teslim')) &&
+      (fCarrier.value === 'all' || s.carrier === fCarrier.value) &&
+      (fDir.value === 'all' || s.direction === fDir.value) &&
+      (fStatus.value === 'all' || s.status === fStatus.value) &&
+      words.every(w => [s.trackingNo, s.carrier, s.note].map(normalizeTR).join(' ').includes(w)));
+    const narrowed = words.length || fCarrier.value !== 'all' || fDir.value !== 'all' || fStatus.value !== 'all';
+    $('#s-info', page).textContent = narrowed ? `${rows.length} kayıt bulundu` : '';
     if (!rows.length) {
       ul.innerHTML = `<li>${emptyState('truck', 'Burada kargo yok', filter === 'acik' ? 'Yolda ya da hazırlanmakta olan kargo bulunmuyor.' : 'Bu filtrede kayıt bulunmuyor.')}</li>`;
       return;
@@ -850,6 +1115,10 @@ async function viewShipments(page) {
         <button type="button" class="icon-btn icon-btn-danger" data-del aria-label="Sil">${Icon.trash}</button>
       </li>`).join('');
   }
+
+  sSearch.addEventListener('input', () => render());
+  sSearch.addEventListener('keydown', e => { if (e.key === 'Escape') { sSearch.value = ''; render(); } });
+  [fCarrier, fDir, fStatus].forEach(el => el.addEventListener('change', () => render()));
 
   ul.addEventListener('change', async e => {
     const sel = e.target.closest('.ship-status');
@@ -1116,28 +1385,12 @@ function viewSettings(page) {
       </section>
 
       <section class="card">
-        <header class="card-head"><h3 class="card-title">Şifre değiştir</h3></header>
-        <form class="form" id="pw-form" novalidate>
-          ${passwordField('current', 'Mevcut şifre', 'current-password')}
-          ${passwordField('next', 'Yeni şifre', 'new-password')}
-          <p class="field-hint">En az 8 karakter, bir harf ve bir rakam.</p>
-          <div class="form-error-slot"></div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Şifreyi güncelle</button></div>
-        </form>
-      </section>
-
-      <section class="card">
         <header class="card-head"><h3 class="card-title">Hesap</h3></header>
-        <dl class="facts">
-          <div><dt>Kullanıcı adı</dt><dd>${esc(State.user.username)}</dd></div>
-          <div><dt>E-posta</dt><dd>${esc(State.user.email)}</dd></div>
-          <div><dt>Şirket kaydı</dt><dd>${formatDate(c.createdAt, true)}</dd></div>
-        </dl>
-        <div class="form-actions"><a class="btn btn-ghost btn-sm" href="#/egitim">Tanıtımı tekrar izle</a></div>
+        <p class="cell-muted settings-note">Profil fotoğrafı, şifre değiştirme ve çıkış artık <strong>Hesabım</strong> sekmesinde.</p>
+        <div class="form-actions"><a class="btn btn-ghost btn-sm" href="#/hesap">Hesabım'a git</a></div>
       </section>
     </div>`;
 
-  bindReveal(page);
   Motion.stagger($$('.card', page), { step: 50 });
 
   const coForm = $('#co-form', page);
@@ -1177,21 +1430,5 @@ function viewSettings(page) {
     } catch (err) {
       showToast(err.message, { type: 'error' });
     }
-  });
-
-  const pwForm = $('#pw-form', page);
-  pwForm.addEventListener('submit', e => {
-    e.preventDefault();
-    clearFieldErrors(pwForm);
-    const d = formData(pwForm);
-    withBusy(pwForm.querySelector('[type=submit]'), async () => {
-      try {
-        const res = await api('auth.php?action=password', { method: 'POST', body: d });
-        pwForm.reset();
-        showToast(res.message);
-      } catch (err) {
-        showFieldError(pwForm, err.field, err.message);
-      }
-    });
   });
 }
