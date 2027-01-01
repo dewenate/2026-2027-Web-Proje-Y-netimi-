@@ -181,4 +181,10 @@ Kullanıcının kendi stok, hareket ve kargo kayıtlarına bakarak Türkçe ceva
 
 ### Bu cevabı nasıl kullandım
 
-Yapay zeka için gerekli apı anahatarlarını gömmek için ayrı çalıştım
+Yapay zeka için gerekli API anahtarlarını gömmek için ayrı çalıştım.
+
+- **Fikir:** Siteye hangi yapay zekâ özelliğinin uyacağını Claude ile değerlendirdim. Sitenin konusu stok takibi olduğu için Depo Asistanı seçildi.
+- **Kod ve test:** Kodun yazılmasında ve test edilmesinde Claude'dan yararlandım. Testte, ana model cevap vermediğinde yedek modele geçilmediği görüldü ve bu hata düzeltildi.
+- **API anahtarı:** Google AI Studio'dan ücretsiz Gemini anahtarı aldım ve yalnızca sunucudaki config.php dosyasına ekledim. Anahtarı ziyaretçilerin görüp göremeyeceğini sordum; tarayıcıya gönderilmediği ve GitHub'a eklenmediği kontrol edildi.
+- **Yayınlama:** Dosyaları aaPanel ile sunucuya yükledim. İlk yüklemede dosyalar yanlış klasöre gittiği için site eski hâliyle kaldı. Paketi sunucuda yeniden çıkarttım, fazla dosyalar silindi ve asistan sitede açıldı.
+- **GitHub:** Issue açma, branch, commit ve pull request adımlarında Claude'dan yararlandım.
