@@ -32,6 +32,40 @@ Ai nin verdiği cevap: PHP + MySQL API (Argon2id şifre, CSRF, deneme kilidi), s
 bu cevabı nasıl kullandım: Yapmış olduğu işlemlerin işlevselliğini kontrol ettim 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Aİ a sorduğum Soru:Mevcut web projenize, site içerisindeki içeriklerin yönetilebildiği bir yönetim paneli (Admin Panel) ekleyiniz. Yönetim paneli üzerinden veri ekleme, listeleme, güncelleme ve silme (CRUD) işlemleri gerçekleştirilebilmelidir.
+1. Yönetim paneli ana sayfası (Dashboard)
+- Sol tarafta dikey navigasyon menüsü bulunmalıdır.
+- Projeye ilişkin istatistikler kartlar içerisinde gösterilmelidir.
+- Toplam kayıt sayısı dinamik olarak gösterilmelidir.
+- Son eklenen kayıtlar listelenmelidir.
+- Ana siteye dönüş butonu bulunmalıdır.
+2. Veri ekleme (Create)
+- Yeni kayıt eklemek için bir form hazırlanmalıdır.
+- Formda projeye uygun en az 5 veri alanı bulunmalıdır.
+- Zorunlu alanların kontrolü yapılmalıdır.
+- Eklenen kayıtlar otomatik olarak listelenmelidir.
+3. Veri listeleme (Read)
+- Kayıtlar tablo içerisinde gösterilmelidir.
+- Her kaydın benzersiz bir ID değeri olmalıdır.
+- Tablo içerisinde arama yapılabilmelidir.
+- Her satırda düzenle ve sil butonları bulunmalıdır.
+4. Veri güncelleme (Update)
+- Düzenle butonuna basıldığında mevcut bilgiler forma aktarılmalıdır.
+- Kullanıcı istediği bilgileri değiştirebilmelidir.
+- Güncelleme sonrasında değişiklikler tabloya ve web sitesine yansıtılmalıdır.
+5. Veri silme (Delete)
+- Her kayıt için silme işlemi yapılabilmelidir.
+- Silme işleminden önce kullanıcıdan onay alınmalıdır.
+- Silinen kayıt hem yönetim panelinden hem de web sitesinden kaldırılmalıdır.
+6. Veri kalıcılığı
+- Veriler localStorage veya veri tabanı kullanılarak saklanmalıdır.
+- Sayfa yenilendiğinde kayıtlar kaybolmamalıdır.
+- Yönetim panelinde gerçekleştirilen işlemler web sitesinin kullanıcı tarafına yansıtılmalıdır.
+bunları kontrol et sayfamıza optimize etmek için grill me yap sonrasında sitemize optimize etmemiz lazım 
+Ai nin verdiği cevap:KODLAR
+bu cevabı nasıl kullandım:gerekli optimize edilecek şeyleri kontrol ettim ve sonrasında kullanarak tamamladım 
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (CLAUDE) 01.01.2027 — Yapay zekâ özelliği: Depo Asistanı
 Aİ a sorduğum Soru: Hocanın ödevi: mevcut web projesine en az bir yapay zekâ destekli özellik ekle (chatbot, akıllı öneri, özetleyici, akıllı arama vb.); sitenin konusuyla ilişkili ve çalışır durumda olsun. Siteye ne ekleyebiliriz, eklenen özelliği incele ve test et; API anahtarını ziyaretçiler görebilir mi?
 Ai nin verdiği cevap: Kullanıcının kendi stok, hareket ve kargo kayıtlarına bakarak Türkçe cevap veren "Depo Asistanı" (js/assistant.js, api/assistant.php, Google Gemini). Toplamları PHP hesaplar, asistan yalnızca okur, soru sayısı sınırlıdır, KVKK metni güncellendi. API anahtarı yalnızca sunucudaki config.php'de durur, repoya girmez. Testte bulunan hata düzeltildi: ana model cevap vermezse yedek modele geçiyor. feature/depo-asistani branch'inde.
