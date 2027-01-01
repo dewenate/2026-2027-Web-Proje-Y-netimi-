@@ -187,4 +187,5 @@ Yapay zeka için gerekli API anahtarlarını gömmek için ayrı çalıştım.
 - **Kod ve test:** Kodun yazılmasında ve test edilmesinde Claude'dan yararlandım. Testte, ana model cevap vermediğinde yedek modele geçilmediği görüldü ve bu hata düzeltildi.
 - **API anahtarı:** Google AI Studio'dan ücretsiz Gemini anahtarı aldım ve yalnızca sunucudaki config.php dosyasına ekledim. Anahtarı ziyaretçilerin görüp göremeyeceğini sordum; tarayıcıya gönderilmediği ve GitHub'a eklenmediği kontrol edildi.
 - **Yayınlama:** Dosyaları aaPanel ile sunucuya yükledim. İlk yüklemede dosyalar yanlış klasöre gittiği için site eski hâliyle kaldı. Paketi sunucuda yeniden çıkarttım, fazla dosyalar silindi ve asistan sitede açıldı.
+- **Canlı deneme:** Canlı sitede asistana "Son 30 günde en çok hangi ürün çıktı?" ve "Mat hangi rafta?" sorularını sordum. Kendi kayıtlarıma bakarak çıkış olmadığını ve ürünün 3B RAF 77 rafında olduğunu söyledi.
 - **GitHub:** Issue açma, branch, commit ve pull request adımlarında Claude'dan yararlandım.
