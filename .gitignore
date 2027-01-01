@@ -1,0 +1,5 @@
+# Sunucu şifreleri repoya girmez
+api/config.php
+
+# Sunucu ve kurulum notları (IP, panel bilgisi) repoya girmez
+ILERLEME.md

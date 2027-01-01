@@ -1,0 +1,5 @@
+# Ayar ve altyapı dosyalarına tarayıcıdan doğrudan erişimi engelle
+<FilesMatch "^(config\.php|config\.sample\.php|_bootstrap\.php)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes
