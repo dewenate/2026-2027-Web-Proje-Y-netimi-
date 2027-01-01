@@ -10,7 +10,7 @@ Options -Indexes
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   # Proje dışı / gizli klasörler web'den görünmesin
-  RewriteRule ^(\.git|sql|1-hafta|2026-2027-Web-Proje-Y-netimi-)(/|$) - [F,L]
+  RewriteRule ^(\.git|sql|1-hafta|arsiv)(/|$) - [F,L]
 </IfModule>
 
 # Markdown notları ve gizli dosyalar
