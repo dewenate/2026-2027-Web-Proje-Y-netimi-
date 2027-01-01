@@ -12,6 +12,7 @@ stoğunu, giriş/çıkış defterini ve kargolarını yönetir. Yönetici tüm �
 - **Sayfalar (kaydırmalı tek sayfa yerine):** Genel bakış · Stok · Giriş/Çıkış defteri · Kargo takibi · KDV hesabı · Kullanım rehberi · Şirket ayarları.
 - **Sağ menü paneli:** fareyle üzerine gelince açılır; telefonda sağ kenardan parmakla çekilir.
 - **Stok:** arama, kategori/kritik filtresi, sıralama, satır içi +/−, toplu giriş/çıkış, düzenleme, silme + geri al, CSV dışa aktarma.
+- **Depo Asistanı (yapay zekâ):** stok, hareket ve kargo kayıtlarına bakarak soruları Türkçe cevaplar (Google Gemini). Yalnızca okur; toplamları PHP hesaplar; kullanıcı ve şirket adı, e-posta, notlar gönderilmez.
 - **Yönetici paneli:** tüm şirketler, stok değeri, giriş/çıkış toplamları, kritik ürünler, şirket detayı; şifre sıfırlama ve hesap durdurma.
 - **Hareket dili:** kesintiye uğratılabilir yay (spring) animasyonları, saf JavaScript (`js/motion.js`). "Azaltılmış hareket" ayarına uyar.
 
@@ -36,11 +37,13 @@ js/layout.js          Üst çubuk + sağ menü paneli
 js/auth.js            Giriş / kayıt ekranları
 js/onboarding.js      Tanıtım + şirket kurulumu
 js/pages.js           Kullanıcı sayfaları
+js/assistant.js       Depo Asistanı sohbet ekranı
 js/admin.js           Yönetici sayfaları
 js/app.js             Rota tanımları ve başlatma
 api/*.php             JSON API (auth, company, products, movements, shipments, admin, logo)
+api/assistant.php     Depo Asistanı: depo özeti + Gemini isteği + soru sınırları
 api/kurulum.php       Tek seferlik kurulum (tablolar + yönetici hesabı)
-api/config.sample.php Veritabanı ayar örneği
+api/config.sample.php Veritabanı ve Gemini anahtarı ayar örneği
 sql/schema.sql        Veritabanı şeması
 ```
 
@@ -48,7 +51,7 @@ sql/schema.sql        Veritabanı şeması
 1. **Website → Add site:** ek alan adını yazın, PHP sürümü olarak **8.1 veya üstü** seçin. Aynı pencerede *Database: MySQL* seçip karakter setini **utf8mb4** yapın (veritabanı adı / kullanıcı / şifreyi not edin).
 2. **App Store → PHP 8.x → Setting → Install extensions:** `fileinfo` kurulu değilse kurun (zorunlu değil, önerilir). `pdo_mysql` ve `mbstring` varsayılan olarak gelir.
 3. **Files:** dosyaları sitenin klasörüne (`/www/wwwroot/alanadiniz`) yükleyin. `1-hafta/` ve eski kopya klasörü gerekmez.
-4. `api/config.sample.php` dosyasını `api/config.php` adıyla kopyalayıp 1. adımdaki veritabanı bilgilerini yazın (`db_host` = `localhost`).
+4. `api/config.sample.php` dosyasını `api/config.php` adıyla kopyalayıp 1. adımdaki veritabanı bilgilerini yazın (`db_host` = `localhost`). Depo Asistanı için aynı dosyadaki `gemini_api_key` alanına [Google AI Studio](https://aistudio.google.com/apikey) anahtarınızı girin; boş kalırsa asistan kapalı olur, site çalışmaya devam eder. **`config.php` ve anahtar repoya eklenmez.**
 5. **Nginx kullanılıyorsa** (aaPanel'in varsayılanı): Website → site → **Conf → URL rewrite** kutusuna `nginx-aapanel.conf` dosyasının içeriğini yapıştırıp kaydedin. Apache seçildiyse bu adım gerekmez, `.htaccess` çalışır.
 6. **Conf → SSL → Let's Encrypt:** sertifika alın, ardından **Force HTTPS**'i açın.
 7. Tarayıcıda `https://alanadiniz/api/kurulum.php` açın: tablolar oluşur, yönetici kullanıcı adı / e-posta / şifresini belirlersiniz. Sayfa sonra kilitlenir.
@@ -59,7 +62,7 @@ sql/schema.sql        Veritabanı şeması
 Dosyaları güncelleyip tekrar yüklediğinizde `index.html` içindeki `?v=1` değerlerini artırın; tarayıcılar eski kopyayı kullanmasın.
 
 ## Branch yapısı
-`main → feature/arama → feature/filtre-siralama → feature/kullanici-etkilesimi → feature/panel-uyelik`
+`main → feature/arama → feature/filtre-siralama → feature/kullanici-etkilesimi → feature/panel-uyelik → feature/depo-asistani`
 
 ## Geliştirici
 Akbaba Software Proje Ekibi
