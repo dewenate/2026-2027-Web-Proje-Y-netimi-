@@ -142,3 +142,14 @@ CREATE TABLE IF NOT EXISTS user_avatars (
   PRIMARY KEY (user_id),
   CONSTRAINT fk_avatars_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Depo Asistanı: soru sayısı sınırı (api/assistant.php tabloyu yoksa kendisi de oluşturur)
+CREATE TABLE IF NOT EXISTS ai_requests (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_ai_user_date (user_id, created_at),
+  KEY ix_ai_date (created_at),
+  CONSTRAINT fk_ai_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

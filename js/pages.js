@@ -1272,6 +1272,7 @@ const GUIDE_MODULES = [
   { icon: 'truck', title: 'Kargo takip merkezi', text: 'Dokuz ulusal kargo firmasının takip numaraları tek listede tutulur.', points: ['Yurtiçi, Aras, MNG, PTT, Sürat ve diğerleri', 'Hazırlanıyor, yolda, teslim durumları'] },
   { icon: 'swap', title: 'Giriş / çıkış defteri', text: 'Stoktaki her değişiklik tarih, miktar ve notuyla birlikte deftere yazılır.', points: ['Giriş ve çıkış toplamları', 'Silinen ürünlerin kaydı da korunur'] },
   { icon: 'alert', title: 'Kritik stok uyarısı', text: 'Belirlediğiniz eşiğin altına inen ürünler panelde ve tabloda kırmızıyla işaretlenir.', points: ['Eşik Şirket Ayarları’ndan değişir', 'Tükenme anında bildirim'] },
+  { icon: 'spark', title: 'Depo Asistanı (yapay zekâ)', text: 'Stok, hareket ve kargo kayıtlarınıza bakarak sorularınızı Türkçe cevaplar.', points: ['Sipariş ve kritik stok önerisi', 'Yalnızca okur, kayıt değiştirmez'] },
   { icon: 'lock', title: 'Güvenli, kişiye özel erişim', text: 'Her hesap yalnızca kendi şirketinin verisini görür; şifreler geri çözülemez biçimde saklanır.', points: ['Argon2id / bcrypt şifre özeti', 'Hatalı denemelere karşı geçici kilit'] }
 ];
 

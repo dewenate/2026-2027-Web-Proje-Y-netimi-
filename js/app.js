@@ -4,7 +4,7 @@
  * Saf Vanilla JavaScript (harici kütüphane yok).
  *
  * Yükleme sırası (index.html):
- *   motion.js → core.js → backdrop.js → layout.js → auth.js → onboarding.js → pages.js → account.js → admin.js → app.js
+ *   motion.js → core.js → backdrop.js → layout.js → auth.js → onboarding.js → pages.js → assistant.js → account.js → admin.js → app.js
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -30,6 +30,7 @@ function initRoutes() {
   Router.add('#/hareketler', viewMovements, { layout: 'shell', title: 'Giriş / çıkış defteri' });
   Router.add('#/kargo', viewShipments, { layout: 'shell', title: 'Kargo takibi' });
   Router.add('#/kdv', viewTax, { layout: 'shell', title: 'KDV hesabı' });
+  Router.add('#/asistan', viewAssistant, { layout: 'shell', title: 'Depo Asistanı' });
   Router.add('#/rehber', viewGuide, { layout: 'shell', title: 'Kullanım rehberi' });
   Router.add('#/ayarlar', viewSettings, { layout: 'shell', title: 'Şirket ayarları' });
   Router.add('#/hesap', viewAccount, { layout: 'shell', title: 'Hesabım' });

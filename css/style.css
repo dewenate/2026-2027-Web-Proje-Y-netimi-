@@ -1149,6 +1149,46 @@ th.sort-desc::after { content: "↓"; opacity: 1; color: var(--color-primary); }
   .legal-tabs { margin-left: 0; }
 }
 
+/* 12.12 Depo Asistanı (yapay zekâ sohbeti) */
+.ai-chat { display: flex; flex-direction: column; max-width: 860px; margin: 0 auto; height: min(680px, calc(100dvh - 170px)); min-height: 420px; }
+.ai-log { flex: 1; min-height: 0; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.ai-msg { max-width: 88%; font-size: 0.94rem; line-height: 1.55; overflow-wrap: anywhere; }
+.ai-msg-user { align-self: flex-end; max-width: 76%; padding: 10px 15px; border-radius: var(--radius-lg); background: var(--ink); color: var(--night-text); white-space: pre-wrap; }
+.ai-msg-bot { align-self: flex-start; display: flex; gap: 12px; }
+.ai-text { min-width: 0; padding-top: 4px; }
+.ai-text p + p, .ai-text ul + p, .ai-text p + ul { margin-top: 8px; }
+.ai-text ul { padding-left: 18px; display: grid; gap: 4px; list-style: disc; }
+.ai-mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--color-primary); color: #fff; }
+.ai-mark .icon { width: 18px; height: 18px; }
+.ai-mark-lg { width: 52px; height: 52px; border-radius: 16px; }
+.ai-mark-lg .icon { width: 28px; height: 28px; }
+.ai-welcome { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; font-size: 1.1rem; }
+.ai-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; }
+.ai-suggest .chip { height: auto; min-height: 38px; padding: 8px 14px; font-size: 0.86rem; white-space: normal; cursor: pointer; }
+.ai-suggest .chip:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.ai-form { display: flex; align-items: flex-end; gap: 10px; padding: 14px 18px 10px; border-top: 1px solid var(--line); }
+.ai-input { min-height: 42px; height: 42px; padding: 9px 13px; line-height: 1.5; resize: none; font-family: inherit; }
+.ai-form .btn { height: 42px; }
+.ai-foot { display: flex; justify-content: space-between; gap: 12px; padding: 0 18px 14px; font-size: 0.8rem; color: var(--ink-3); }
+.ai-foot .link { font-size: 0.8rem; white-space: nowrap; }
+.ai-intro { max-width: 640px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.ai-intro > p { color: var(--ink-2); }
+.ai-notice { width: 100%; padding: 16px 18px; border-radius: var(--radius-md); background: var(--amber-soft); font-size: 0.9rem; }
+.ai-notice ul { margin: 8px 0 10px; padding-left: 18px; display: grid; gap: 6px; list-style: disc; }
+.ai-dots i { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--color-primary); animation: ai-dot 1s ease-in-out infinite; }
+.ai-dots i:nth-child(2) { animation-delay: 0.15s; }
+.ai-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ai-dot { 50% { opacity: 0.25; } }
+@media (max-width: 760px) {
+  .ai-chat { height: calc(100dvh - 130px); }
+  .ai-log { padding: 16px; }
+  .ai-msg { max-width: 100%; }
+  .ai-msg-user { max-width: 86%; }
+  .ai-intro { padding: 22px; }
+  .ai-form { padding: 12px 12px 8px; }
+  .ai-foot { padding: 0 12px 12px; }
+}
+
 /* 13. SHEET (AÇILIR PENCERE) VE BİLDİRİM ----------------------------------- */
 .sheet-layer { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; }
 .sheet-layer.closing { pointer-events: none; }

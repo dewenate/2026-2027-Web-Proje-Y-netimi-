@@ -20,6 +20,7 @@ const NAV = {
     { href: '#/hareketler', label: 'Giriş / Çıkış', icon: 'swap' },
     { href: '#/kargo', label: 'Kargo Takibi', icon: 'truck' },
     { href: '#/kdv', label: 'KDV Hesabı', icon: 'percent' },
+    { href: '#/asistan', label: 'Depo Asistanı', icon: 'spark' },
     { href: '#/rehber', label: 'Kullanım Rehberi', icon: 'book' },
     { href: '#/ayarlar', label: 'Şirket Ayarları', icon: 'gear' }
   ],

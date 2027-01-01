@@ -11,4 +11,8 @@ return [
     'db_name' => 'cpanelkullanici_akbaba',
     'db_user' => 'cpanelkullanici_akbaba',
     'db_pass' => 'BURAYA-VERITABANI-SIFRESI',
+
+    // Depo Asistanı (yapay zekâ): https://aistudio.google.com/apikey adresinden ücretsiz alınır.
+    // Boş bırakılırsa asistan sayfası "henüz etkin değil" der, site normal çalışır.
+    'gemini_api_key' => '',
 ];

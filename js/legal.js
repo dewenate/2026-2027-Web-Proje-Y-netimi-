@@ -13,8 +13,8 @@
  */
 
 const LEGAL = {
-  version: '1.0',
-  updated: '18.12.2026',
+  version: '1.1',
+  updated: '01.01.2027',
   controller: 'Hasan Akbaba (Akbaba Software)',                // gerçek kişi veri sorumlusu (öğrenci)
   address: '',                                                 // posta adresi verilmedi: başvurular e-postayla
   email: 'hasan@akbabasoftware.com',
@@ -119,19 +119,25 @@ function viewPrivacy(page) {
         defterine "Yönetici" notuyla yazılır.</li>
       <li><strong>Barındırma hizmeti:</strong> Veriler ${legalValue(LEGAL.hosting)} tarafından sağlanan sunucuda saklanır. Hizmet sağlayıcı,
         veri işleyen sıfatıyla yalnızca altyapı hizmeti verir.</li>
+      <li><strong>Depo Asistanı (isteğe bağlı):</strong> Yalnızca asistanı başlatıp soru sorarsanız; sorunuz, sohbetin son mesajları ve
+        ürün, fiyat, stok hareketi ve kargo özetiniz cevap üretmek için Google Gemini hizmetine gönderilir. Kullanıcı adınız,
+        e-postanız, şirket adınız, notlarınız ve tam takip numaralarınız gönderilmez. Ücretsiz sürüm kullanıldığı için
+        Google bu verileri ürünlerini geliştirmek amacıyla kullanabilir. Asistana kişisel veri yazmayın.</li>
       <li><strong>Kamu kurumları:</strong> Yalnızca kanunen yetkili kurum ve mahkemelerin talebi hâlinde, talep edilen kapsamla sınırlı olarak.</li>
     </ul>
     ${LEGAL.hostingAbroad === null
       ? `<p>${legalValue('[Sunucunun Türkiye içinde mi dışında mı olduğu belirtilecek]')}</p>`
       : LEGAL.hostingAbroad
         ? `<p>Sunucu yurt dışında bulunduğundan veriler KVKK'nın 9. maddesine uygun güvencelerle yurt dışına aktarılmaktadır.</p>`
-        : `<p>Kişisel verileriniz yurt dışına aktarılmaz.</p>`}
+        : `<p>Verileriniz Türkiye'deki sunucuda saklanır. Depo Asistanı'nı kullanırsanız yukarıda belirtilen bilgiler Google'ın yurt
+            dışındaki sunucularında işlenir; asistanı kullanmazsanız yurt dışına veri aktarılmaz.</p>`}
 
     <h2>6. Saklama süreleri</h2>
     <ul>
       <li>Hesap, şirket ve stok verileri: hesabınız açık olduğu sürece. Hesabınızı "Hesabım" sayfasından sildiğinizde bu veriler
         canlı sistemden hemen silinir; varsa sunucu yedeklerinden en geç ${esc(LEGAL.backupDays)} gün içinde kalkar.</li>
       <li>Giriş ve kayıt denemeleri (IP adresi dâhil): ${esc(LEGAL.loginLogDays)} gün, ardından otomatik olarak silinir.</li>
+      <li>Depo Asistanı: sohbet metni sitede saklanmaz; yalnızca soru sayısı sınırı için sorunun zamanı en az 2 gün tutulur ve sonraki kullanımda silinir.</li>
       <li>Oturum çerezi: tarayıcı kapanınca veya 8 saat işlem yapılmayınca sona erer.</li>
     </ul>
     <p>Yasal bir saklama yükümlülüğü veya devam eden bir uyuşmazlık varsa ilgili veriler bu süre boyunca saklanabilir.</p>
